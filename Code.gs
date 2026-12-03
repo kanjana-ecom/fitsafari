@@ -13,6 +13,7 @@ var SHEETS = {
   members: { name: 'Members', headers: ['userId', 'nickname', 'joinedAt', 'lineName', 'picture', 'goalWeight'] },
   activities: { name: 'Activities', headers: ['id', 'at', 'userId', 'date', 'type', 'fileId', 'weight', 'fat', 'water', 'note'] },
   likes: { name: 'Likes', headers: ['at', 'userId', 'activityId'] },
+  boxes: { name: 'Boxes', headers: ['at', 'userId', 'date', 'prize', 'value'] },
   settings: { name: 'Settings', headers: ['key', 'value', 'note'] }
 };
 var DEFAULT_SETTINGS = [
@@ -88,6 +89,7 @@ function doPost(e) {
     if (action === 'state') return json_({ ok: true, state: buildState_(userId) });
     if (action === 'submit') return json_(apiSubmit_(userId, req));
     if (action === 'like') return json_(apiLike_(userId, req));
+    if (action === 'openBox') return json_(apiOpenBox_(userId));
     if (action === 'profile') return json_(apiProfile_(userId, req));
     if (action === 'settings') return json_(apiSettings_(userId, req));
     return json_({ ok: false, error: 'UNKNOWN_ACTION' });
@@ -227,9 +229,25 @@ function apiLike_(userId, req) {
   return { ok: true, liked: mine % 2 === 0, state: buildState_(userId) };
 }
 
+/* กล่องสุ่มประจำวัน: ทำครบ 3 ภารกิจ เปิดได้วันละ 1 กล่อง (สุ่มฝั่งเซิร์ฟเวอร์) */
+function apiOpenBox_(userId) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var d = loadAll_(), today = todayStr_();
+    var st = computeState(d.members, d.acts, d.likes, today, Date.now(), userId, rules_(), d.boxes);
+    if (!st.me || !st.me.box || !st.me.box.canOpen) return { ok: false, error: 'NO_BOX', state: st };
+    var got = drawPrize(Math.random);
+    sheet_('boxes').appendRow([new Date(), userId, today, got.prize, got.value]);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, prize: got, state: buildState_(userId) };
+}
+
 function apiProfile_(userId, req) {
   var data = loadAll_();
-  var p = computeProfile(data.members, data.acts, data.likes, todayStr_(), userId, String(req.pk || ''), rules_());
+  var p = computeProfile(data.members, data.acts, data.likes, todayStr_(), userId, String(req.pk || ''), rules_(), data.boxes);
   if (!p) return { ok: false, error: 'NOT_FOUND' };
   return { ok: true, profile: p };
 }
@@ -246,12 +264,12 @@ function rules_() {
 }
 
 function loadAll_() {
-  return { members: readMembers_(), acts: readActivities_(), likes: readLikes_() };
+  return { members: readMembers_(), acts: readActivities_(), likes: readLikes_(), boxes: readBoxes_() };
 }
 
 function buildState_(userId) {
   var d = loadAll_();
-  return computeState(d.members, d.acts, d.likes, todayStr_(), Date.now(), userId, rules_());
+  return computeState(d.members, d.acts, d.likes, todayStr_(), Date.now(), userId, rules_(), d.boxes);
 }
 
 function readMembers_() {
@@ -293,6 +311,17 @@ function readLikes_() {
     .map(function (r) { return { userId: String(r[1]), activityId: String(r[2]) }; });
 }
 
+function readBoxes_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEETS.boxes.name);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues()
+    .filter(function (r) { return r[1] && r[3]; })
+    .map(function (r) {
+      var at = r[0] instanceof Date ? r[0].getTime() : new Date(r[0]).getTime();
+      return { at: at, userId: String(r[1]), date: dateCell_(r[2]), prize: String(r[3]), value: Number(r[4]) || 0 };
+    });
+}
+
 function pk_(userId) {
   var d = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, 'fs:' + userId);
   return d.slice(0, 6).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
@@ -307,8 +336,15 @@ function findMember_(userId) {
 }
 
 function sheet_(key) {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEETS[key].name);
-  if (!sh) throw new Error('Missing sheet ' + SHEETS[key].name + ' — run setup()');
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), def = SHEETS[key];
+  var sh = ss.getSheetByName(def.name);
+  if (!sh && key === 'boxes') { // แท็บใหม่ สร้างให้เองครั้งแรก
+    sh = ss.insertSheet(def.name);
+    sh.appendRow(def.headers); sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, def.headers.length).setFontWeight('bold');
+    sh.getRange('A:A').setNumberFormat('yyyy-mm-dd hh:mm:ss');
+  }
+  if (!sh) throw new Error('Missing sheet ' + def.name + ' — run setup()');
   return sh;
 }
 
@@ -382,6 +418,39 @@ function indexActs(acts) {
   return I;
 }
 
+/** กล่องสุ่ม: ของในกล่อง (w = น้ำหนักโอกาส) */
+var BOX_PRIZES = [
+  { k: 'bonus', w: 50 }, { k: 'double', w: 22 }, { k: 'shield', w: 14 },
+  { k: 'warp', w: 9 }, { k: 'fang', w: 4 }, { k: 'feather', w: 1 }
+];
+function drawPrize(rand) {
+  var t = 0; BOX_PRIZES.forEach(function (p) { t += p.w; });
+  var r = rand() * t;
+  for (var i = 0; i < BOX_PRIZES.length; i++) {
+    r -= BOX_PRIZES[i].w;
+    if (r < 0 || i === BOX_PRIZES.length - 1) {
+      var k = BOX_PRIZES[i].k;
+      return { prize: k, value: k === 'bonus' ? 1 + Math.floor(rand() * 3) : k === 'warp' ? 10 : 0 };
+    }
+  }
+}
+/** ผลของกล่อง: แต้มเพิ่ม · ไฟเบิ้ล (พรุ่งนี้ ×2) · เขี้ยวสิงโต (พรุ่งนี้ทั้งฝูง ×2) · ขนนกอินทรี (วันนั้น ×3) · โล่ */
+function indexBoxes(I, boxes) {
+  I.__fang = {};
+  (boxes || []).forEach(function (b) {
+    var u = I[b.userId] || (I[b.userId] = { days: {}, body: {}, latest: {}, first: b.date });
+    u.box = u.box || {}; u.flat = u.flat || {}; u.dbl = u.dbl || {}; u.gold = u.gold || {}; u.shields = u.shields || [];
+    if (u.box[b.date]) return; // วันละกล่องเดียว
+    u.box[b.date] = b;
+    if (b.prize === 'bonus' || b.prize === 'warp') u.flat[b.date] = (u.flat[b.date] || 0) + (b.value || 0);
+    else if (b.prize === 'double') u.dbl[addDays(b.date, 1)] = true;
+    else if (b.prize === 'fang') I.__fang[addDays(b.date, 1)] = b.userId;
+    else if (b.prize === 'feather') u.gold[b.date] = true;
+    else if (b.prize === 'shield') u.shields.push(b.date);
+  });
+  return I;
+}
+
 /** หัวใจ: กดซ้ำ = เอาออก (นับคู่/คี่ต่อคน) */
 function likeCounts(likes, meId) {
   var toggles = {}, count = {}, mine = {};
@@ -397,8 +466,11 @@ function likeCounts(likes, meId) {
 
 function userStats(I, userId, today, R, joined) {
   var u = I[userId] || { days: {}, body: {}, latest: {}, first: today };
+  var fang = I.__fang || {}, flat = u.flat || {}, dbl = u.dbl || {}, gold = u.gold || {};
   function pts(d) { var t = u.days[d]; return t ? (t.meal ? 1 : 0) + (t.exercise ? 1 : 0) + (t.body ? 1 : 0) : 0; }
-  function sum(from, to) { var s = 0, d = from; while (d <= to) { s += pts(d); d = addDays(d, 1); } return s; }
+  function mult(d) { return 1 + (dbl[d] ? 1 : 0) + (fang[d] ? 1 : 0) + (gold[d] ? 2 : 0); }
+  function val(d) { return pts(d) * mult(d) + (flat[d] || 0); } // คะแนนจริงรวมของจากกล่อง
+  function sum(from, to) { var s = 0, d = from; while (d <= to) { s += val(d); d = addDays(d, 1); } return s; }
   function rankAt(d) {
     var s = sum(addDays(d, -(R.windowDays - 1)), d);
     var r = s >= R.lv4 ? 4 : s >= R.lv3 ? 3 : s >= R.lv2 ? 2 : s >= R.lv1 ? 1 : 0;
@@ -428,7 +500,17 @@ function userStats(I, userId, today, R, joined) {
   var since = joined && joined !== '2000-01-01' && joined < u.first ? joined : u.first;
   var away = R.ponyDays || 3, absent = daysBetween(since, today) >= away;
   for (var ai = 1; absent && ai <= away; ai++) if (pts(addDays(today, -ai)) > 0) absent = false;
-  var pony = absent && pts(today) < 3;
+  // โล่กันไฟดับ: แต่ละอันกันการหายไปได้ 1 รอบ (ต้องได้โล่ก่อนวันที่จะกลายร่าง)
+  var shields = (u.shields || []).slice().sort(), si = 0, guarded = {}, runStart = null, runLen = 0;
+  for (var dd = since; dd < today; dd = addDays(dd, 1)) {
+    if (pts(dd) === 0) {
+      if (runStart === null) { runStart = dd; runLen = 0; }
+      runLen++;
+      if (runLen === away && si < shields.length && shields[si] < addDays(runStart, away)) { guarded[runStart] = true; si++; }
+    } else runStart = null;
+  }
+  var shieldOn = absent && runStart !== null && !!guarded[runStart];
+  var pony = absent && !shieldOn && pts(today) < 3;
   var kind = pony ? 'pony' : rank > 0 ? KINDS[rank] : 'none';
   var t = u.days[today] || {};
 
@@ -461,6 +543,8 @@ function userStats(I, userId, today, R, joined) {
   for (var i = bodyDates.length - 1; i >= 0; i--) if (bodyDates[i] < today) { prev = u.body[bodyDates[i]]; break; }
   return { score: score, score8: score8, rank: rank, ever: ever, kind: kind, pts: pts, avg7: avg7, u: u, weight: w,
     streak: streak, bestStreak: best,
+    box: u.box && u.box[today] || null, shieldsLeft: shields.length - si, shieldOn: shieldOn,
+    boost: { double: !!dbl[today], fang: !!fang[today], gold: !!gold[today], flat: flat[today] || 0, mult: mult(today) },
     prevBody: prev ? { date: prev.date, weight: prev.weight, fat: prev.fat, water: prev.water } : null,
     today: { meal: !!t.meal, exercise: !!t.exercise, body: !!t.body, n: pts(today) } };
 }
@@ -492,9 +576,9 @@ function nextGoal(st, R) {
   return { kind: KINDS[st.rank + 1], points: Math.max(1, goals[st.rank] - st.score) };
 }
 
-function computeState(members, acts, likes, today, nowMs, meId, rules) {
+function computeState(members, acts, likes, today, nowMs, meId, rules, boxes) {
   var R = rulesOf(rules);
-  var I = indexActs(acts);
+  var I = indexBoxes(indexActs(acts), boxes);
   var byId = {}, stats = {};
   members.forEach(function (m) { byId[m.userId] = m; stats[m.userId] = userStats(I, m.userId, today, R, m.joined); });
   var L = likeCounts(likes, meId);
@@ -513,15 +597,23 @@ function computeState(members, acts, likes, today, nowMs, meId, rules) {
         me: a.userId === meId, photo: a.photo || '', weight: a.type === 'body' ? a.weight : null, note: a.note || '',
         lossPct: a.type === 'body' && st.weight && st.weight.lostPct > 0 ? st.weight.lostPct : null,
         lostKg: a.type === 'body' && st.weight && st.weight.lostKg > 0 ? st.weight.lostKg : null,
-        hearts: L.count[a.id] || 0, liked: !!L.mine[a.id]
+        hearts: L.count[a.id] || 0, liked: !!L.mine[a.id], gold: st.boost.gold
       };
     });
+  (boxes || []).forEach(function (b) { // เปิดกล่องได้อะไร ให้ฝูงเห็น
+    var m = byId[b.userId];
+    if (!m || nowMs - b.at > 24 * 3600 * 1000 || b.at > nowMs + 60000 || I[b.userId].box[b.date] !== b) return;
+    var st = stats[b.userId];
+    feed.push({ id: 'box' + b.at + m.pk, at: b.at, type: 'box', prize: b.prize, value: b.value, nickname: m.nickname, picture: m.picture || '', pk: m.pk,
+      kind: st.kind, me: b.userId === meId, photo: '', note: '', hearts: 0, liked: false, gold: st.boost.gold });
+  });
+  feed = feed.sort(function (a, b) { return b.at - a.at; }).slice(0, 15);
 
   var ranking = members.map(function (m) {
     var st = stats[m.userId];
     return {
       pk: m.pk, nickname: m.nickname, picture: m.picture || '', kind: st.kind, me: m.userId === meId,
-      score: st.score, todayN: st.today.n, streak: st.streak,
+      score: st.score, todayN: st.today.n, streak: st.streak, gold: st.boost.gold,
       lossPct: st.weight && st.weight.days >= 2 ? st.weight.lostPct : null
     };
   });
@@ -552,19 +644,21 @@ function computeState(members, acts, likes, today, nowMs, meId, rules) {
       today: st.today, next: nextGoal(st, R), last7: last7,
       streak: st.streak, bestStreak: st.bestStreak, prevBody: st.prevBody,
       weight: withGoal(st.weight, me.goal, st, today, R),
-      goal: me.goal
+      goal: me.goal,
+      box: { canOpen: st.today.n >= 3 && !st.box, got: st.box ? { prize: st.box.prize, value: st.box.value } : null },
+      shields: st.shieldsLeft, shieldOn: st.shieldOn, boost: st.boost
     };
   }
   return out;
 }
 
 /** รายงาน: ตาราง 30 วัน + อัลบั้มรูป — เพื่อนในฝูงเห็นตัวเลขจริงเหมือนกัน */
-function computeProfile(members, acts, likes, today, meId, pk, rules) {
+function computeProfile(members, acts, likes, today, meId, pk, rules, boxes) {
   var R = rulesOf(rules);
   var m = null;
   members.forEach(function (x) { if (x.pk === pk || (!pk && x.userId === meId)) m = x; });
   if (!m) return null;
-  var I = indexActs(acts);
+  var I = indexBoxes(indexActs(acts), boxes);
   var st = userStats(I, m.userId, today, R, m.joined);
   var L = likeCounts(likes, meId);
   var joined = m.joined && m.joined <= today ? m.joined : (st.u.first < today ? st.u.first : today);

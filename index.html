@@ -130,6 +130,9 @@ label,.label{font-size:14px;font-weight:600}
 .album .hh{position:absolute;right:5px;bottom:4px;display:flex;align-items:center;gap:2px;padding:1px 5px;border-radius:8px;background:rgba(255,255,255,.9);font-size:10px;font-weight:700;color:#9E2A40}
 .lvup{min-height:100vh;background:var(--dark);color:#fff;display:flex;flex-direction:column;gap:16px;padding:48px 22px 28px}
 @keyframes fhBlink{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes mbShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg)}40%{transform:rotate(6deg)}60%{transform:rotate(-4deg)}80%{transform:rotate(4deg)}}
+@keyframes mbPop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes mbGlow{0%,100%{opacity:.55}50%{opacity:1}}
 </style>
 </head>
 <body>
@@ -179,6 +182,29 @@ label,.label{font-size:14px;font-weight:600}
   };
   function got(kind) { return 'ได้' + (KIND[kind].prize || ''); }
   var LADDER = ['rabbit', 'wolf', 'bull', 'lion', 'eagle'];
+  /* กล่องสุ่ม: ของในกล่อง */
+  var PRIZE = {
+    bonus: { name: 'แต้มโบนัส', tier: 'common', desc: 'ได้คะแนนเพิ่มทันที', color: '#1E5B3F', bg: 'radial-gradient(circle at 35% 30%,#5FB085,#1E5B3F 70%)' },
+    double: { name: 'ไฟเบิ้ล', tier: 'common', desc: 'พรุ่งนี้ทำภารกิจ ได้คะแนนสองเท่า', color: '#E0621E', bg: 'radial-gradient(circle at 35% 30%,#FFB25C,#E0621E 70%)' },
+    shield: { name: 'โล่กันไฟดับ', tier: 'rare', desc: 'วันที่ยุ่งจริงๆ กันไม่ให้กลายร่างเป็นม้าแกลบได้ 1 ครั้ง', color: '#2F4FA8', bg: 'radial-gradient(circle at 35% 30%,#7FA0EE,#2F4FA8 70%)' },
+    warp: { name: 'ตั๋ววาร์ป', tier: 'rare', desc: 'ได้ +10 แต้มทันที พุ่งเข้าใกล้สัตว์ตัวถัดไป', color: '#6A3FC0', bg: 'radial-gradient(circle at 35% 30%,#B48CF0,#6A3FC0 70%)' },
+    fang: { name: 'เขี้ยวสิงโต', tier: 'epic', desc: 'พรุ่งนี้ทั้งฝูงได้คะแนนสองเท่า คุณคือฮีโร่ของฝูง', color: '#B9861C', bg: 'radial-gradient(circle at 35% 30%,#F6D27A,#B9861C 70%)' },
+    feather: { name: 'ขนนกอินทรี', tier: 'legend', desc: 'กลายร่างเป็นอินทรีทองวันนี้ ชื่อในฟีดเรืองทอง คะแนนวันนี้สามเท่า', color: '#E9822A', bg: 'conic-gradient(from 200deg,#F7C77E,#E9822A,#D2445E,#7A4FC4,#2F4FA8,#F7C77E)' }
+  };
+  var TIER = { common: ['ออกบ่อย', '#E1EFE6', '#1E5B3F'], rare: ['หายาก', '#E6ECFB', '#2F4FA8'], epic: ['หายากมาก', '#FFF1D6', '#A4510F'], legend: ['ตำนาน', '#F3E6FB', '#7A3FB0'] };
+  var PRIZE_SVG = {
+    bonus: '<svg width="62%" height="62%" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 2.8l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z" fill="rgba(255,255,255,.25)"/><path d="M12 9.2v5M9.5 11.7h5"/></svg>',
+    double: '<svg width="66%" height="66%" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8.5 21c-3 0-5-2.2-5-5 0-3.2 2.6-4.6 3.2-8 1.6 1.2 2.4 2.6 2.4 4.2.8-.6 1.3-1.5 1.4-2.6 1.6 1.4 3 3.3 3 6.2 0 3-2.2 5.2-5 5.2z" opacity=".75"/><path d="M15.5 21.6c-2.6 0-4.4-1.9-4.4-4.4 0-2.9 2.3-4 2.8-7.2 1.5 1.1 2.1 2.4 2.1 3.8.7-.5 1.2-1.4 1.3-2.4 1.5 1.3 2.6 3 2.6 5.6 0 2.6-1.9 4.6-4.4 4.6z"/></svg>',
+    shield: '<svg width="62%" height="62%" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 2.8l7.5 2.8v5.6c0 4.8-3.2 8.6-7.5 10-4.3-1.4-7.5-5.2-7.5-10V5.6z" fill="rgba(255,255,255,.22)"/><path d="M12 16.5c-1.8 0-3-1.2-3-2.9 0-1.9 1.6-2.7 2-4.6 1 .7 1.4 1.5 1.4 2.4.5-.3.8-.9.8-1.5 1 .8 1.8 2 1.8 3.7 0 1.7-1.3 2.9-3 2.9z" fill="#fff" stroke="none"/></svg>',
+    warp: '<svg width="66%" height="66%" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 7.5h18v3a2 2 0 0 0 0 3v3H3v-3a2 2 0 0 0 0-3z" fill="rgba(255,255,255,.22)"/><path d="M13 9l-3 3.4h3.2L10.6 16" stroke-width="2"/></svg>',
+    fang: '<svg width="64%" height="64%" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6.5 3.5h11c.6 3.8-1 9.5-3.6 14.6-.9 1.8-2.9 1.8-3.8 0C7.5 13 5.9 7.3 6.5 3.5z" fill="#fff"/><path d="M9.5 6.5c.6 3.4 1.6 6.4 2.5 8.4" stroke="#C9971F" stroke-width="1.3"/><path d="M19 4.5l1.6-1.6M20 8h2M4.9 4.5L3.3 2.9M4 8H2"/></svg>',
+    feather: '<svg width="66%" height="66%" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M19.5 3c-6 .4-11.3 4.6-12.4 11.2L6.4 18l3.7-.8C16.4 16 20.4 10 19.5 3z" fill="rgba(255,255,255,.3)"/><path d="M19.5 3L4 20.5M10.8 10.5l3.7.6M8.8 13.2l3.6.5M12.8 7.8l3.6.4"/></svg>'
+  };
+  function prizeIcon(k, sz, extra) {
+    var P = PRIZE[k] || PRIZE.bonus;
+    return '<span role="img" aria-label="' + P.name + '" style="width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:' + P.bg + (k === 'feather' ? ';box-shadow:inset 0 0 0 ' + Math.max(2, Math.round(sz / 20)) + 'px rgba(255,255,255,.55)' : '') + (extra || '') + '">' + (PRIZE_SVG[k] || '') + '</span>';
+  }
+  function prizeName(g) { return PRIZE[g.prize].name + (g.prize === 'bonus' ? ' +' + g.value : g.prize === 'warp' ? ' +10' : ''); }
   var RANK_OF = { none: 0, pony: 0, rabbit: 1, wolf: 2, bull: 3, lion: 4, eagle: 5 };
   var ICON = {
     meal: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B45A12" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v7a2 2 0 0 0 2 2v9M11 3v7a2 2 0 0 1-2 2M9 3v5M17 21V3c-2.2 1-3.5 3.5-3.5 7v3H17"></path></svg>',
@@ -291,7 +317,7 @@ label,.label{font-size:14px;font-weight:600}
     else if (!S.state || !S.state.me) h = '<div class="loading">กำลังโหลด…</div>';
     else {
       h = S.view === 'level' ? viewLevel() : S.view === 'rank' ? viewRank() : S.view === 'profile' ? viewProfile()
-        : S.view === 'log' ? viewLog() : S.view === 'logdone' ? viewLogDone() : S.view === 'levelup' ? viewLevelUp() : S.view === 'welcome' ? viewWelcome() : viewHome();
+        : S.view === 'log' ? viewLog() : S.view === 'logdone' ? viewLogDone() : S.view === 'levelup' ? viewLevelUp() : S.view === 'box' ? viewBox() : S.view === 'welcome' ? viewWelcome() : viewHome();
       if (NAV_VIEWS[S.view] && !(S.view === 'profile' && S.profile && !S.profile.self)) h += viewNav();
     }
     if (S.sheet) h += viewShareSheet();
@@ -476,7 +502,7 @@ label,.label{font-size:14px;font-weight:600}
       (goalKg ? '<div class="xs" style="color:var(--faint)">เป้าลด ' + goalKg + ' กก.</div>' : '') + '</div>';
     h += '<div class="row" style="align-items:baseline;gap:8px;flex-wrap:wrap"><div class="big" style="font-size:' + (ticks ? 26 : 24) + 'px;color:' + (ticks ? 'var(--dark)' : '#9A9284') + '">' + (ticks ? 'ลดไขมันได้ ' + fmt(ticks / 10, 1) + ' กก.' : 'ยังไม่เริ่มล่า') + '</div>' +
       '<div class="small muted">' + (early ? 'ชั่งครบ 2 วันจะเริ่มนับ' : ticks ? 'เผาไป ' + fmt(ticks * 770) + ' แคล' + (goalKg ? reached ? ' · ถึงเป้าแล้ว' : ' · อีก ' + fmt(Math.max(0, goalKg - ticks / 10), 1) + ' กก. ถึงเป้า' : '') : 'น้ำหนักเฉลี่ยยังไม่ลด') + '</div></div>';
-    h += '<div style="padding:10px 12px;border-radius:12px;background:#EEF5F0;font-size:13px;line-height:1.6;color:#2E4A3B">คุณแค่ชั่งทุกเช้า ระบบคำนวณให้เอง<br>น้ำหนักลดลง 0.1 กก. เท่ากับไขมันโดนเผา 1 หยด<br>เผาครบ 10 หยด เท่ากับ 1 กก. ได้ 1 เหรียญทอง</div>';
+    h += '<div style="padding:10px 12px;border-radius:12px;background:#EEF5F0;font-size:13px;line-height:1.6;color:#2E4A3B">คุณแค่ชั่งทุกเช้า ระบบคำนวณให้เอง<br>น้ำหนักลดลง 0.1 กก. เท่ากับไขมันโดนเผา 1 หยด เผาครบ 10 หยด เท่ากับ 1 กก. ได้ 1 เหรียญทอง</div>';
     var drop = 'width:15px;height:15px;border-radius:50% 0 50% 50%;transform:rotate(-45deg);box-sizing:border-box;';
     h += '<div class="col" style="gap:6px">';
     for (var i = 0; i < rowsN; i++) {
@@ -515,6 +541,12 @@ label,.label{font-size:14px;font-weight:600}
       '<div style="font-size:14px;color:#3F463F;line-height:1.5">' + (n >= 3 ? 'วันนี้ครบ 3/3 แล้ว' : 'วันนี้อีก ' + (3 - n) + ' อย่าง จะครบ 3/3') + ' · <span style="color:var(--orange-text);font-weight:700">' + esc(nextText(me)) + '</span></div></button>';
   }
   function feedRow(f) {
+    if (f.type === 'box') {
+      return '<div class="feed-row"><button class="who" data-pk="' + esc(f.pk) + '">' + face(f.nickname, f.picture, 40) +
+        '<div class="grow col" style="gap:1px"><div class="row" style="gap:4px;font-size:15px;font-weight:600' + (f.gold ? ';color:#B9861C' : '') + '">' + esc(f.nickname) + (f.me ? ' <span class="xs muted" style="font-weight:400">(คุณ)</span>' : '') + badge(f.kind, 18, 16) + '</div>' +
+        '<div class="small muted">เปิดกล่องได้' + esc(prizeName(f)) + ' · ' + ago(f.at) + '</div>' +
+        (f.prize === 'fang' ? '<div class="xs" style="color:var(--orange-text);font-weight:600">พรุ่งนี้ทั้งฝูงได้คะแนนสองเท่า</div>' : '') + '</div></button>' + prizeIcon(f.prize, 36) + '</div>';
+    }
     var what = f.type === 'body' && f.weight != null ? 'ชั่งน้ำหนักแล้ว · ' + fmt(f.weight, 1) + ' กก.' : TYPE[f.type].feed;
     if (f.kind === 'pony') what = 'กลับมาแล้ว · ' + what;
     var right = '';
@@ -527,7 +559,7 @@ label,.label{font-size:14px;font-weight:600}
       hunt = 'เผาไขมันไป ' + fmt(f.lostKg, 1) + ' กก. (' + fmt(Math.round(f.lostKg * KCAL / 10) * 10) + ' แคล)' + (left <= 1540 ? ' · อีกนิดได้เหรียญที่ ' + (fc + 1) : '');
     }
     return '<div class="feed-row"><button class="who" data-pk="' + esc(f.pk) + '">' + face(f.nickname, f.picture, 40) +
-      '<div class="grow col" style="gap:1px"><div class="row" style="gap:4px;font-size:15px;font-weight:600">' + esc(f.nickname) + (f.me ? ' <span class="xs muted" style="font-weight:400">(คุณ)</span>' : '') + badge(f.kind, 18, 16) + '</div>' +
+      '<div class="grow col" style="gap:1px"><div class="row" style="gap:4px;font-size:15px;font-weight:600' + (f.gold ? ';color:#B9861C' : '') + '">' + esc(f.nickname) + (f.me ? ' <span class="xs muted" style="font-weight:400">(คุณ)</span>' : '') + badge(f.kind, 18, 16) + (f.gold ? prizeIcon('feather', 16) : '') + '</div>' +
       '<div class="small muted">' + esc(what) + ' · ' + ago(f.at) + '</div>' +
       (hunt ? '<div class="xs" style="color:var(--orange-text);font-weight:600">' + hunt + '</div>' : '') +
       (f.note ? '<div class="small" style="color:var(--text);line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">“' + esc(f.note) + '”</div>' : '') + '</div></button>' + right + '</div>';
@@ -542,6 +574,10 @@ label,.label{font-size:14px;font-weight:600}
       animal(me.kind, 32) + '<span>' + (me.kind === 'none' ? esc(KIND.none.name) : 'คุณคือ' + esc(KIND[me.kind].name.replace(' · ', ''))) + ' ' + award(me.kind, 20).replace('class="icons', 'style="vertical-align:-4px" class="icons') + '</span></button>' +
       (me.kind === 'none' ? '<div class="xs" style="color:var(--faint);margin-top:-2px">ทำภารกิจ เพื่อกลายเป็นกระต่ายไฟแรง</div>' : '') + '</div>' +
       (lv > 0 ? '<button data-go="level" aria-label="เลเวล ' + lv + '" style="flex-shrink:0;margin-top:2px;border:0;cursor:pointer;padding:5px 10px;border-radius:12px;background:var(--dark);color:#F7C77E;font-family:Prompt,sans-serif;font-size:14px;font-weight:600">LV' + lv + '</button>' : '') + '</div>';
+    if (me.box && me.box.canOpen) h += '<button data-go="box" class="card row" style="border:0;cursor:pointer;gap:12px;align-items:center;text-align:left;background:var(--dark);color:#fff;font:inherit">' + giftIcon(48) +
+      '<div class="grow col" style="gap:2px"><div class="big" style="font-size:17px">กล่องสุ่มรอเปิดอยู่</div><div class="small" style="color:#CFE3D6">ครบ 3 ภารกิจแล้ว แตะเพื่อลุ้นของวันนี้</div></div></button>';
+    var chips = boostChips(me);
+    if (chips) h += '<div class="row" style="gap:6px;flex-wrap:wrap">' + chips + '</div>';
     h += '<div class="card" style="padding-bottom:4px"><div class="row between" style="align-items:baseline;padding-bottom:4px"><div class="big" style="font-size:17px;color:var(--dark)">ภารกิจวันนี้</div>' +
       '<div class="small muted"><span style="font-size:18px;font-weight:700;color:var(--green)">' + t.n + '</span> / 3 คะแนน</div></div>' +
       progressStrip(t) + taskRow(1, 'body', t.body) + taskRow(2, 'meal', t.meal) + taskRow(3, 'exercise', t.exercise) + '</div>';
@@ -613,6 +649,8 @@ label,.label{font-size:14px;font-weight:600}
     S.state = res.state;
     S.last = { type: type, already: !!(before.today && before.today[type]) };
     if (RANK_OF[S.state.me.kind] > RANK_OF[before.kind || 'none']) { S.levelFrom = before.kind || 'none'; go('levelup'); return; }
+    var bx = S.state.me.box;
+    if (bx && bx.canOpen && !(before.box && before.box.canOpen)) { S.boxGot = null; go('box'); return; } // ครบ 3 ปุ๊บ กล่องเด้ง
     if (type === 'body') { go('logdone'); return; }
     S.sheet = true; go('home');
   }
@@ -707,6 +745,67 @@ label,.label{font-size:14px;font-weight:600}
       '<div style="flex:1"></div>' +
       '<button class="btn line" data-act="shareLevel" style="min-height:58px;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px">' + SHARE + 'อวดในกลุ่มไลน์</button>' +
       '<button class="link" data-go="home" style="color:#CFE3D6;font-size:15px;align-self:center">ไว้ทีหลัง</button></div>';
+  }
+
+  /* ---------------- กล่องสุ่มประจำวัน ---------------- */
+  function giftIcon(sz) {
+    return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 48 48" aria-hidden="true" style="flex-shrink:0"><rect x="7" y="20" width="34" height="22" rx="4" fill="#E9822A"/><rect x="5" y="14" width="38" height="9" rx="3" fill="#F6A04A"/><rect x="21" y="14" width="6" height="28" fill="#F7C77E"/><path d="M24 14c-3-6-11-7-11-2 0 3 6 3 11 2zM24 14c3-6 11-7 11-2 0 3-6 3-11 2z" fill="none" stroke="#F7C77E" stroke-width="3"/></svg>';
+  }
+  function boostChips(me) {
+    var b = me.boost || {}, out = [];
+    function chip(k, text) { return '<span class="row" style="gap:6px;padding:4px 10px 4px 4px;border-radius:16px;background:#fff;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--dark)">' + prizeIcon(k, 22) + text + '</span>'; }
+    if (b.gold) out.push(chip('feather', 'อินทรีทอง · วันนี้คะแนน ×3'));
+    if (b.fang) out.push(chip('fang', 'เขี้ยวสิงโต · วันนี้ทั้งฝูง ×2'));
+    if (b.double) out.push(chip('double', 'ไฟเบิ้ล · วันนี้คะแนน ×2'));
+    var got = me.box && me.box.got;
+    if (got && got.prize === 'double') out.push(chip('double', 'ไฟเบิ้ล · พรุ่งนี้คะแนน ×2'));
+    if (got && got.prize === 'fang') out.push(chip('fang', 'เขี้ยวสิงโต · พรุ่งนี้ทั้งฝูง ×2'));
+    if (me.shieldOn) out.push(chip('shield', 'โล่กำลังกันไฟดับอยู่'));
+    else if (me.shields > 0) out.push(chip('shield', 'มีโล่กันไฟดับ ' + me.shields + ' อัน'));
+    return out.join('');
+  }
+  function viewBox() {
+    var me = S.state.me, g = S.boxGot || (me.box && me.box.got);
+    var h = '<div class="lvup" style="gap:14px;padding-top:40px">';
+    h += '<div class="col" style="text-align:center;gap:4px"><div style="font-size:14px;font-weight:600;color:var(--orange)">ครบ 3 ภารกิจวันนี้แล้ว</div><div class="big" style="font-size:26px">' + (g ? 'ได้แล้ว!' : 'กล่องสุ่มประจำวัน') + '</div></div>';
+    if (!g) {
+      h += '<div class="col" style="align-items:center;gap:16px;padding:18px 0 6px"><div style="position:relative;width:150px;height:150px;display:flex;align-items:center;justify-content:center">' +
+        '<div style="position:absolute;inset:-18px;border-radius:50%;background:radial-gradient(circle,rgba(242,165,65,.45),rgba(242,165,65,0) 65%);animation:mbGlow 1.6s ease-in-out infinite"></div>' +
+        '<div style="position:relative;animation:mbShake 1.2s ease-in-out infinite">' + giftIcon(132) + '</div></div>' +
+        '<div style="font-size:15px;color:#CFE3D6;text-align:center;line-height:1.6">เปิดได้วันละ 1 กล่อง<br>ลุ้นว่าวันนี้จะได้อะไร</div>' +
+        '<button class="btn" data-act="openBox"' + (S.busy ? ' disabled' : '') + ' style="width:100%;background:var(--orange);color:var(--dark);font-size:18px">' + (S.busy ? 'กำลังเปิด…' : 'เปิดกล่อง') + '</button></div>';
+    } else {
+      var P = PRIZE[g.prize], T = TIER[P.tier];
+      h += '<div class="col" style="align-items:center;gap:10px;text-align:center;padding:8px 0 2px">' +
+        '<div style="padding:4px 12px;border-radius:12px;font-size:13px;font-weight:700;background:' + T[1] + ';color:' + T[2] + '">' + T[0] + '</div>' +
+        '<div style="border-radius:50%;box-shadow:0 0 0 8px rgba(255,255,255,.08),0 0 44px ' + P.color + ';animation:mbPop .6s ease-out">' + prizeIcon(g.prize, 120) + '</div>' +
+        '<div class="big" style="font-size:24px">' + esc(prizeName(g)) + '</div>' +
+        '<div style="font-size:15px;color:#CFE3D6;line-height:1.55;max-width:300px">' + (g.prize === 'bonus' ? 'ได้คะแนนเพิ่ม ' + g.value + ' แต้มทันที' : P.desc) + '</div></div>' +
+        '<button class="btn" data-act="shareBox" style="background:var(--orange);color:var(--dark);display:flex;align-items:center;justify-content:center;gap:8px">' + SHARE + 'อวดในกลุ่มไลน์</button>' +
+        '<button class="btn" data-go="home" style="background:transparent;border:1.5px solid rgba(255,255,255,.35);color:#fff">เก็บไว้ · กลับหน้าแรก</button>';
+    }
+    h += '<div class="card col" style="gap:10px;color:var(--text);margin-top:4px"><div class="row between" style="align-items:baseline"><div class="big" style="font-size:16px;color:var(--dark)">ในกล่องมีอะไรบ้าง</div><div class="xs" style="color:var(--faint)">เปิดได้วันละ 1 กล่อง</div></div>';
+    ['bonus', 'double', 'shield', 'warp', 'fang', 'feather'].forEach(function (k) {
+      var P = PRIZE[k], T = TIER[P.tier];
+      h += '<div class="row" style="gap:10px;align-items:center">' + prizeIcon(k, 36) + '<div class="grow col" style="gap:1px"><div style="font-size:14px;font-weight:700">' + P.name + (k === 'bonus' ? ' +1–3' : '') + '</div><div class="xs muted" style="line-height:1.4">' + P.desc + '</div></div>' +
+        '<span style="flex-shrink:0;padding:3px 8px;border-radius:10px;font-size:11px;font-weight:700;white-space:nowrap;background:' + T[1] + ';color:' + T[2] + '">' + T[0] + '</span></div>';
+    });
+    return h + '</div></div>';
+  }
+  function openBox() {
+    if (S.busy) return;
+    S.busy = true; render();
+    api('openBox').then(function (res) {
+      S.busy = false;
+      if (res.state) S.state = res.state;
+      if (res.ok) { S.boxGot = res.prize; render(); }
+      else { toast(res.error === 'NO_BOX' ? 'วันนี้เปิดกล่องไปแล้ว หรือยังทำไม่ครบ 3 ภารกิจ' : 'เปิดไม่สำเร็จ ลองใหม่อีกครั้ง'); go('home'); }
+    }).catch(function () { S.busy = false; render(); toast('เปิดไม่สำเร็จ ลองใหม่อีกครั้ง'); });
+  }
+  function shareBox() {
+    var me = S.state.me, g = S.boxGot || (me.box && me.box.got);
+    if (!g) return;
+    shareAndThen(card('FitSafari · กล่องสุ่ม', me.nickname + ' เปิดกล่องได้' + prizeName(g) + (PRIZE[g.prize].tier === 'common' ? '' : '!'), (g.prize === 'fang' ? 'พรุ่งนี้ทั้งฝูงได้คะแนนสองเท่า · ' : '') + 'ทำครบ 3 ภารกิจ มาลุ้นกล่องของคุณบ้าง', 'ลุ้นกล่องของฉัน'), function () { go('home'); });
   }
 
   /* ---------------- Sharing via LINE (ผู้ใช้กดเองทุกครั้ง) ---------------- */
@@ -940,6 +1039,8 @@ label,.label{font-size:14px;font-weight:600}
     else if (a === 'cancelPhoto') { S.pending = null; render(); }
     else if (a === 'shareLast') shareLast();
     else if (a === 'shareLevel') shareLevel();
+    else if (a === 'openBox') openBox();
+    else if (a === 'shareBox') shareBox();
     else if (a === 'closeSheet') { S.sheet = false; render(); }
     else if (a === 'goal') { S.goalSheet = true; render(); var gi = document.getElementById('goalIn'); if (gi) gi.focus(); }
     else if (a === 'closeGoal') { S.goalSheet = false; render(); }
