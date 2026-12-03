@@ -100,7 +100,9 @@ label,.label{font-size:14px;font-weight:600}
 .center{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 .num{width:24px;height:24px;border-radius:12px;background:var(--dark);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .trow{display:flex;align-items:center;gap:10px;min-height:64px;padding:9px 0;border-top:1px solid var(--line)}
-.ticon{width:40px;height:40px}
+.ticon{width:46px;height:46px;border-radius:23px;position:relative}
+.tbadge{position:absolute;right:-3px;top:-3px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:var(--dark);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.tbadge.done{background:var(--green)}
 .pbtn{padding:7px 14px;border-radius:16px;border:0;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;flex-shrink:0;min-height:36px;font-family:inherit}
 .pbtn.todo{background:var(--orange);color:#fff}
 .pbtn.done{background:var(--soft);color:var(--green)}
@@ -375,7 +377,9 @@ label,.label{font-size:14px;font-weight:600}
     var btn = type === 'body'
       ? '<button class="pbtn ' + (done ? 'done' : 'todo') + '" data-act="log">' + (done ? 'บันทึกแล้ว' : 'บันทึก') + '</button>'
       : '<button class="pbtn ' + (done ? 'done' : 'todo') + '" data-act="photo" data-type="' + type + '">' + (done ? 'ส่งแล้ว' : 'ส่งรูป') + '</button>';
-    return '<div class="trow"><span class="num">' + no + '</span><div class="ticon" style="background:' + t.bg + '">' + ICON[type] + '</div>' +
+    // ไอคอนในวงกลมก่อน แล้วเลขเป็นป้ายเล็กที่มุม ทำเสร็จเปลี่ยนเป็นเครื่องหมายถูก
+    return '<div class="trow"><div class="ticon" style="background:' + t.bg + '">' + ICON[type] +
+      '<span class="tbadge' + (done ? ' done' : '') + '" aria-label="' + (done ? 'ทำแล้ว' : 'ภารกิจที่ ' + no) + '">' + (done ? CHECK(11) : no) + '</span></div>' +
       '<div class="grow col" style="gap:1px"><div style="font-size:15px;font-weight:600;line-height:1.35">' + t.title + '</div><div class="xs" style="color:var(--faint)">' + t.sub + '</div></div>' + btn + '</div>';
   }
 
@@ -468,7 +472,8 @@ label,.label{font-size:14px;font-weight:600}
     h += '<div class="row" style="gap:12px">' + face(me.nickname, me.picture, 46) +
       '<div class="grow col"><div class="small muted">' + esc(thaiDate()) + '</div><div class="big" style="font-size:22px;color:var(--dark);line-height:1.25">สวัสดี คุณ' + esc(me.nickname) + '</div>' +
       '<button data-go="level" style="display:flex;align-items:center;gap:6px;margin-top:4px;min-height:36px;border:0;background:none;padding:0;color:var(--dark);font-size:15px;font-weight:700;cursor:pointer;text-align:left">' +
-      animal(me.kind, 32) + esc(KIND[me.kind].name) + award(me.kind, 22) + '</button></div></div>';
+      animal(me.kind, 32) + esc(KIND[me.kind].name) + award(me.kind, 22) + '</button>' +
+      (me.kind === 'none' ? '<div class="xs" style="color:var(--faint);margin-top:-2px">ทำภารกิจสะสมคะแนน เพื่อขึ้นเลเวลเป็นกระต่ายไฟแรง</div>' : '') + '</div></div>';
     h += '<div class="card" style="padding-bottom:4px"><div class="row between" style="align-items:baseline;padding-bottom:4px"><div class="big" style="font-size:17px;color:var(--dark)">ภารกิจวันนี้</div>' +
       '<div class="small muted"><span style="font-size:18px;font-weight:700;color:var(--green)">' + t.n + '</span> / 3 คะแนน</div></div>' +
       taskRow(1, 'meal', t.meal) + taskRow(2, 'exercise', t.exercise) + taskRow(3, 'body', t.body) + '</div>';
