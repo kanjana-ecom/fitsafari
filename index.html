@@ -116,13 +116,13 @@ label,.label{font-size:14px;font-weight:600}
 .faces{display:flex}
 .faces .avatar{border:2px solid #fff}
 .tbl{display:flex;border:1px solid #D8DFD9;border-radius:10px;overflow:hidden;min-width:0}
-.tbl .lc{flex-shrink:0;width:78px;display:flex;flex-direction:column;border-right:2px solid #C9D6CC}
+.tbl .lc{flex-shrink:0;width:96px;display:flex;flex-direction:column;border-right:2px solid #C9D6CC}
 .tbl .sc{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .tbl .cols{display:flex;width:max-content}
 .tbl .col1{width:62px;flex-shrink:0;display:flex;flex-direction:column;border-left:1px solid #E3E8E4}
 .tbl .hd{height:40px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:#DDEEE3;color:var(--dark)}
 .tbl .cl{height:38px;border-top:1px solid #E3E8E4;display:flex;align-items:center;justify-content:center;font-size:13px}
-.tbl .lc .hd,.tbl .lc .cl{justify-content:flex-start;padding-left:10px;font-weight:700}
+.tbl .lc .hd,.tbl .lc .cl{justify-content:flex-start;padding-left:8px;font-weight:700;font-size:12px;white-space:nowrap}
 .album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .album button{position:relative;aspect-ratio:1/1;border-radius:10px;border:0;padding:0;overflow:hidden;background:var(--line);cursor:pointer}
 .album img{width:100%;height:100%;object-fit:cover;display:block}
@@ -169,7 +169,7 @@ label,.label{font-size:14px;font-weight:600}
   }
   var KIND = {
     none: { name: 'ยังไม่มีสัตว์ประจำตัว', short: 'มือใหม่', story: 'เริ่มต้นการเดินทางในซาฟารี ทำครบ 1 สัปดาห์ ได้ขึ้นเลเวล 1 เป็นกระต่ายไฟแรง' },
-    pony: { name: 'ม้าแกลบ · จอมผัดวันพรุ่ง', short: 'ม้าแกลบ', story: 'หายไปหลายวัน คะแนนเลยหล่นต่ำกว่ากระต่าย' },
+    pony: { name: 'ม้าแกลบ · จอมผัดวันประกันพรุ่ง', short: 'ม้าแกลบ', story: 'หายไปหลายวัน คะแนนเลยหล่นต่ำกว่ากระต่าย' },
     rabbit: { name: 'กระต่าย · มือใหม่ไฟแรง', short: 'กระต่าย', story: 'ออกตัวเร็ว ไฟแรง แต่ยังต้องพิสูจน์ว่าจะไม่หยุดกลางทาง', prize: ' 1 เหรียญ' },
     wolf: { name: 'หมาป่า · นักสู้', short: 'หมาป่า', story: 'ทำทุกวันแม้ไม่มีอารมณ์ และมีฝูงคอยดึงกันไป', prize: ' 2 เหรียญ' },
     bull: { name: 'กระทิง · นักรบ', short: 'กระทิง', story: 'แกร่ง มีวินัย พุ่งไปข้างหน้าไม่ถอย', prize: ' 3 เหรียญ' },
@@ -256,7 +256,7 @@ label,.label{font-size:14px;font-weight:600}
       })
       .then(function (res) {
         if (!res) return;
-        if (res.registered) { S.state = res.state; if (S.view === 'loading') go('home'); else render(); } else go('register');
+        if (res.registered) { S.state = res.state; if (S.view === 'loading') go('home'); else render(); deepLike(); } else go('register');
       })
       .catch(function (e) {
         app.innerHTML = '<div class="page"><div class="card"><div class="err">เปิดแอปไม่สำเร็จ (' + esc(e.message) + ')</div><div class="small muted" style="margin-top:6px">ลองปิดแล้วเปิดใหม่อีกครั้ง</div></div></div>';
@@ -374,6 +374,25 @@ label,.label{font-size:14px;font-weight:600}
     if (n.eight) return Math.min(100, Math.round(me.score8 / R.lv5 * 100));
     return Math.min(100, Math.round(me.score / (me.score + n.points) * 100));
   }
+  /* แถบวงกลม 3 วง: ทำแล้ว = เขียวทึบติ๊ก · ถัดไป = ขอบเข้ม · ยังรอ = เส้นประจาง */
+  function progressStrip(t) {
+    var order = ['body', 'meal', 'exercise'], label = { body: 'ชั่งน้ำหนัก', meal: 'รูปอาหาร', exercise: 'ออกกำลังกาย' };
+    var next = order.filter(function (k) { return !t[k]; })[0];
+    var bar = t.body && t.meal && t.exercise ? 68 : t.body && t.meal ? 34 : 0;
+    var h = '<div style="position:relative;display:flex;padding:8px 4px 14px"><div style="position:absolute;left:16%;right:16%;top:37px;height:3px;background:#E3DDD0;border-radius:2px"></div>' +
+      '<div style="position:absolute;left:16%;top:37px;height:3px;width:' + bar + '%;background:var(--green);border-radius:2px"></div>';
+    order.forEach(function (k) {
+      var d = !!t[k], nx = k === next;
+      var circ = d ? 'background:var(--green);box-shadow:0 3px 8px rgba(30,91,63,.35)' : nx ? 'background:#fff;border:3px solid var(--dark)' : 'background:#fff;border:2px dashed var(--border)';
+      h += '<button ' + (k === 'body' ? 'data-act="log"' : 'data-act="photo" data-type="' + k + '"') + ' aria-label="' + label[k] + (d ? ' ทำแล้ว' : '') + '" style="flex:1;min-width:0;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-family:inherit">' +
+        '<div style="width:60px;height:60px;border-radius:30px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;' + circ + '">' +
+        (d ? CHECK(30) : '<div style="' + (nx ? '' : 'opacity:.4;filter:grayscale(1)') + '">' + ICON[k].replace('width="22" height="22"', 'width="26" height="26"') + '</div>') + '</div>' +
+        '<div style="font-size:12px;white-space:nowrap;' + (d ? 'color:var(--green);font-weight:700' : nx ? 'color:var(--dark);font-weight:700' : 'color:#8A8272') + '">' + label[k] + '</div></button>';
+    });
+    h += '</div>';
+    if (t.n >= 3) h += '<div style="margin:-4px 0 10px;padding:8px 12px;border-radius:12px;background:var(--soft);color:var(--green);font-size:14px;font-weight:700;text-align:center">ครบ 3/3 แล้ววันนี้ เก่งมาก</div>';
+    return h;
+  }
   function taskRow(no, type, done) {
     var t = TYPE[type];
     var btn = type === 'body'
@@ -418,7 +437,7 @@ label,.label{font-size:14px;font-weight:600}
     var you = reached ? 'ถึงยอดแล้ว!' : 'คุณอยู่ที่นี่ ' + fmt(cur, 1) + ' กก.';
     var youStyle = 'position:absolute;top:' + Math.round(me.y + 6) + 'px;' + (me.x > 180 ? 'right:' + Math.round(318 - me.x + 12) : 'left:' + Math.round(me.x + 12)) + 'px;padding:2px 9px;border-radius:10px;background:#F2A541;color:#143F2C;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3)';
     return '<div class="hero" style="gap:6px">' +
-      '<div class="row between" style="align-items:baseline"><div style="font-size:13px;color:#CFE3D6">ปีนเขาสู่เป้าหมาย</div><button class="link" data-act="goal" style="color:#CFE3D6;min-height:32px;font-size:12px;padding:0">แก้เป้า</button></div>' +
+      '<div class="row between" style="align-items:baseline"><div style="font-size:13px;color:#CFE3D6">ปีนเขาสู่เป้าหมาย</div>' + (w.self === false ? '' : '<button class="link" data-act="goal" style="color:#CFE3D6;min-height:32px;font-size:12px;padding:0">แก้เป้า</button>') + '</div>' +
       '<div class="row" style="align-items:baseline;gap:8px;flex-wrap:wrap"><div class="big" style="font-size:28px;line-height:1.15">' + headline + '</div><div style="font-size:16px;color:#F7C77E;font-weight:700">' + subline + '</div></div>' +
       '<div class="mtn"><svg width="318" height="166" viewBox="0 -16 318 166" role="img" aria-label="' + (reached ? 'ถึงยอดเขาแล้ว' : 'ปีนเขามาแล้ว ' + Math.round(frac * 100) + ' เปอร์เซ็นต์') + '" style="display:block">' +
       '<polygon points="90,150 170,70 205,95 280,30 318,58 318,150" fill="#24503B"></polygon>' +
@@ -441,6 +460,37 @@ label,.label{font-size:14px;font-weight:600}
       '<div class="big" style="font-size:22px">ตั้งน้ำหนักเป้าหมาย</div><div class="sub" style="color:#E7F1EA">ตอนนี้ ' + fmt(w.current, 1) + ' กก. ใส่เป้าแล้วจะเห็นว่าปีนมาถึงไหน</div></button>';
     return mountain(w);
   }
+  /* ล่าไขมัน: น้ำหนักที่ลด (เฉลี่ย 7 วัน) × 7,700 แคล · 1 กก. = 1 เหรียญ */
+  var KCAL = 7700;
+  function coinIcon(sz) { return '<span style="display:inline-block;width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FBE6A0,#E7B83F 55%,#B9861C);border:1.5px solid #A97A16;box-sizing:border-box;flex-shrink:0"></span>'; }
+  function fatHuntCard(me) {
+    var w = me.weight;
+    var h = '<div class="card col" style="gap:12px;padding:16px"><div class="row between" style="align-items:baseline"><div class="big" style="font-size:16px;color:var(--dark)">ล่าไขมัน</div><div class="xs" style="color:var(--faint)">1 เหรียญ = 7,700 แคล ≈ 1 กก.</div></div>';
+    if (!w || w.days < 2) return h + '<div class="small muted" style="line-height:1.5">ชั่งน้ำหนักทุกเช้า แอปจะแปลงน้ำหนักที่ลดเป็นแคลที่ล่าได้ และให้เหรียญทุก 1 กก.</div>' +
+      (w ? '' : '<button class="pbtn todo" data-act="log" style="align-self:flex-start">ชั่งน้ำหนักวันแรก</button>') + '</div>';
+    var lost = Math.max(0, Math.round((w.start - w.current) * 10) / 10), full = Math.floor(lost + 1e-9), frac = lost - full;
+    var goalKg = w.goal != null ? Math.max(1, Math.ceil(w.start - w.goal - 1e-9)) : 0;
+    var slots = goalKg ? Math.min(10, goalKg) : Math.min(10, Math.max(full + 1, 5));
+    var reached = goalKg && full >= goalKg;
+    h += '<div class="row" style="align-items:baseline;gap:8px;flex-wrap:wrap"><div class="big" style="font-size:28px;color:' + (lost > 0 ? 'var(--dark)' : '#9A9284') + '">' + (lost > 0 ? fmt(Math.round(lost * KCAL / 10) * 10) + ' แคล' : 'ยังไม่เริ่มล่า') + '</div>' +
+      '<div class="small muted">' + (lost > 0 ? 'ล่าไปแล้ว ได้ ' + full + ' เหรียญ' : 'น้ำหนักเฉลี่ยยังไม่ลด') + '</div></div>';
+    h += '<div style="display:grid;grid-template-columns:repeat(' + Math.min(slots, 7) + ',minmax(0,1fr));gap:6px">';
+    for (var i = 0; i < slots; i++) {
+      var got = i < full, cur = i === full && !reached, pct = cur ? Math.round(frac * 100) : 0;
+      var st = got ? 'background:radial-gradient(circle at 35% 30%,#FBE6A0,#E7B83F 55%,#B9861C);border:2px solid #A97A16;box-shadow:0 2px 4px rgba(169,122,22,.35)'
+        : cur ? 'background:conic-gradient(#E7B83F ' + pct + '%,#F1EADB 0);border:2px solid #D9A520' : 'background:#fff;border:2px dashed #D9D2C2';
+      h += '<div class="col" style="align-items:center;gap:4px"><div style="width:40px;height:40px;border-radius:20px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;' + st + '">' +
+        (got ? '<span style="font-size:16px;font-weight:700;color:#6B4A0E">✓</span>' : cur ? '<span style="width:28px;height:28px;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--orange-text)">' + pct + '%</span>' : '') +
+        '</div><div style="font-size:10px;white-space:nowrap;' + (got ? 'color:#A97A16;font-weight:700' : cur ? 'color:var(--orange-text);font-weight:700' : 'color:#9A9284') + '">' + (i + 1) + ' กก.</div></div>';
+    }
+    h += '</div>';
+    if (reached) h += '<div style="padding:10px 12px;border-radius:14px;background:#FFF6E6;font-size:14px;font-weight:700;color:var(--orange-text)">เก็บครบทุกเหรียญ ถึงเป้าแล้ว</div>';
+    else h += '<div class="col" style="gap:6px;padding:12px;border-radius:14px;background:#FFF6E6"><div class="row between" style="align-items:baseline"><div style="font-size:14px;font-weight:700;color:var(--orange-text)">อีก ' + fmt(Math.round((1 - frac) * KCAL / 10) * 10) + ' แคล ได้เหรียญที่ ' + (full + 1) + '</div><div class="xs" style="color:var(--orange-text)">' + Math.round(frac * 100) + '%</div></div>' +
+      '<div style="height:12px;border-radius:6px;background:#F3E2C2;overflow:hidden"><div style="height:12px;border-radius:6px;background:linear-gradient(90deg,#F2A541,#E7B83F);width:' + Math.round(frac * 100) + '%"></div></div></div>';
+    if (w.weekChange != null && w.weekChange < -0.05) h += '<div class="row" style="gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#FBE6E6;color:#9E2A40;font-size:13px;line-height:1.5">' +
+      '<span aria-hidden="true" style="font-weight:700">!</span><div>สัปดาห์นี้น้ำหนักขึ้น ' + fmt(-w.weekChange, 1) + ' กก. เหรียญหาย ' + fmt(Math.round(-w.weekChange * KCAL / 10) * 10) + ' แคล ล่าคืนได้ เริ่มพรุ่งนี้เช้า</div></div>';
+    return h + '<div style="font-size:11px;color:var(--faint);line-height:1.5">คิดจากน้ำหนักเฉลี่ย 7 วัน ไม่ต้องนับแคลเอง · กินเกิน น้ำหนักขึ้น เหรียญก็ลดตามจริง</div></div>';
+  }
   function pointsCard(me) {
     // สัปดาห์นี้ จันทร์ → อาทิตย์ (วันที่ยังไม่ถึงเป็นช่องจาง)
     var td = me.last7[6].dow, boxes = '';
@@ -460,24 +510,33 @@ label,.label{font-size:14px;font-weight:600}
     if (f.kind === 'pony') what = 'กลับมาแล้ว · ' + what;
     var right = '';
     if (f.photo) right += '<button class="thumb" data-view="' + esc(f.photo) + '" aria-label="ดูรูป"><img src="' + esc(f.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></button>';
-    if (f.type === 'meal') right += '<button class="heart' + (f.liked ? ' on' : '') + '" data-like="' + esc(f.id) + '" aria-pressed="' + f.liked + '" aria-label="น่ากิน">' + HEART(f.liked) + (f.hearts || '') + '</button>';
-    if (f.lossPct) right += '<div class="losschip">ลด ' + fmt(f.lossPct, 1) + '%</div>';
+    if (f.photo) right += '<button class="heart' + (f.liked ? ' on' : '') + '" data-like="' + esc(f.id) + '" aria-pressed="' + f.liked + '" aria-label="น่ากิน">' + HEART(f.liked) + (f.hearts || '') + '</button>';
+    var hunt = '';
+    if (f.lostKg) {
+      var fc = Math.floor(f.lostKg + 1e-9), left = Math.round((1 - (f.lostKg - fc)) * KCAL / 10) * 10;
+      right += '<div class="row" aria-label="' + fc + ' เหรียญไขมัน" style="gap:4px;padding:4px 9px 4px 5px;border-radius:14px;background:#FFF6E6;border:1px solid #F1D9A6;color:#8A5A0E;font-size:13px;font-weight:700;white-space:nowrap;flex-shrink:0">' + coinIcon(20) + fc + '</div>';
+      hunt = 'ล่าไขมันไปแล้ว ' + fmt(Math.round(f.lostKg * KCAL / 10) * 10) + ' แคล' + (left <= 3000 ? ' · อีก ' + fmt(left) + ' ได้เหรียญที่ ' + (fc + 1) : '');
+    }
     return '<div class="feed-row"><button class="who" data-pk="' + esc(f.pk) + '">' + face(f.nickname, f.picture, 40) +
       '<div class="grow col" style="gap:1px"><div class="row" style="gap:4px;font-size:15px;font-weight:600">' + esc(f.nickname) + (f.me ? ' <span class="xs muted" style="font-weight:400">(คุณ)</span>' : '') + badge(f.kind, 18, 16) + '</div>' +
-      '<div class="small muted">' + esc(what) + ' · ' + ago(f.at) + '</div></div></button>' + right + '</div>';
+      '<div class="small muted">' + esc(what) + ' · ' + ago(f.at) + '</div>' +
+      (hunt ? '<div class="xs" style="color:var(--orange-text);font-weight:600">' + hunt + '</div>' : '') +
+      (f.note ? '<div class="small" style="color:var(--text);line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">“' + esc(f.note) + '”</div>' : '') + '</div></button>' + right + '</div>';
   }
   function viewHome() {
     var st = S.state, me = st.me, t = me.today;
     var h = '<div class="page">';
-    h += '<div class="row" style="gap:12px">' + face(me.nickname, me.picture, 46) +
+    var lv = RANK_OF[me.kind];
+    h += '<div class="row" style="gap:12px;align-items:flex-start">' + face(me.nickname, me.picture, 46) +
       '<div class="grow col"><div class="small muted">' + esc(thaiDate()) + '</div><div class="big" style="font-size:22px;color:var(--dark);line-height:1.25">สวัสดี คุณ' + esc(me.nickname) + '</div>' +
       '<button data-go="level" style="display:flex;align-items:center;gap:6px;margin-top:4px;min-height:36px;border:0;background:none;padding:0;color:var(--dark);font-size:15px;font-weight:700;cursor:pointer;text-align:left">' +
-      animal(me.kind, 32) + esc(KIND[me.kind].name) + award(me.kind, 22) + '</button>' +
-      (me.kind === 'none' ? '<div class="xs" style="color:var(--faint);margin-top:-2px">ทำภารกิจ เพื่อกลายเป็นกระต่ายไฟแรง</div>' : '') + '</div></div>';
+      animal(me.kind, 32) + '<span>' + (me.kind === 'none' ? esc(KIND.none.name) : 'คุณคือ' + esc(KIND[me.kind].name.replace(' · ', ''))) + ' ' + award(me.kind, 20).replace('class="icons', 'style="vertical-align:-4px" class="icons') + '</span></button>' +
+      (me.kind === 'none' ? '<div class="xs" style="color:var(--faint);margin-top:-2px">ทำภารกิจ เพื่อกลายเป็นกระต่ายไฟแรง</div>' : '') + '</div>' +
+      (lv > 0 ? '<button data-go="level" aria-label="เลเวล ' + lv + '" style="flex-shrink:0;margin-top:2px;border:0;cursor:pointer;padding:5px 10px;border-radius:12px;background:var(--dark);color:#F7C77E;font-family:Prompt,sans-serif;font-size:14px;font-weight:600">LV' + lv + '</button>' : '') + '</div>';
     h += '<div class="card" style="padding-bottom:4px"><div class="row between" style="align-items:baseline;padding-bottom:4px"><div class="big" style="font-size:17px;color:var(--dark)">ภารกิจวันนี้</div>' +
       '<div class="small muted"><span style="font-size:18px;font-weight:700;color:var(--green)">' + t.n + '</span> / 3 คะแนน</div></div>' +
-      taskRow(1, 'meal', t.meal) + taskRow(2, 'exercise', t.exercise) + taskRow(3, 'body', t.body) + '</div>';
-    h += mountainCard(me);
+      progressStrip(t) + taskRow(1, 'body', t.body) + taskRow(2, 'meal', t.meal) + taskRow(3, 'exercise', t.exercise) + '</div>';
+    h += fatHuntCard(me);
     h += pointsCard(me);
     h += '<div class="card" style="padding-bottom:4px"><div class="row between" style="align-items:baseline;padding-bottom:6px"><div class="row" style="gap:8px"><span style="width:8px;height:8px;border-radius:4px;background:var(--orange)"></span>' +
       '<span class="big" style="font-size:16px;color:var(--dark)">ฝูงของเราวันนี้</span></div><div class="small muted">ครบ 3/3 แล้ว ' + st.doneToday + ' จาก ' + st.totalMembers + ' คน</div></div>';
@@ -488,12 +547,12 @@ label,.label{font-size:14px;font-weight:600}
   }
 
   /* ---------------- Photo flow ---------------- */
-  var pickType = null;
+  var pickType = null, keepNote = '';
   function choosePhoto(type) { pickType = type; picker.value = ''; picker.click(); }
   picker.addEventListener('change', function () {
     var f = picker.files && picker.files[0];
     if (!f) return;
-    compress(f).then(function (dataUrl) { S.pending = { type: pickType || 'meal', dataUrl: dataUrl }; render(); })
+    compress(f).then(function (dataUrl) { S.pending = { type: pickType || 'meal', dataUrl: dataUrl, note: keepNote }; keepNote = ''; render(); })
       .catch(function () { toast('เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น'); });
   });
   function compress(file) {
@@ -512,21 +571,28 @@ label,.label{font-size:14px;font-weight:600}
       img.src = url;
     });
   }
+  function noteField(id, val) {
+    return '<label style="display:flex;flex-direction:column;gap:6px;text-align:left"><span class="small" style="font-weight:600">ข้อความถึงฝูง <span class="muted" style="font-weight:400">(ไม่ใส่ก็ได้)</span></span>' +
+      '<input id="' + id + '" maxlength="100" autocomplete="off" value="' + esc(val || '') + '" placeholder="เช่น วันนี้วิ่ง 5 กม. เหนื่อยแต่ฟิน" style="min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid #D9D2C2;font-size:16px;font-family:inherit;color:var(--text);background:#fff"></label>';
+  }
   function viewConfirm() {
     var p = S.pending, t = TYPE[p.type];
     return '<div class="sheet"><div class="sheet-in" role="dialog" aria-label="ยืนยันรูป">' +
       '<div class="big" style="font-size:20px;color:var(--dark)">' + t.sheet + '</div>' +
       '<img class="preview" src="' + p.dataUrl + '" alt="รูปที่เลือก">' +
       '<div class="small muted">' + (p.type === 'meal' ? 'เพื่อนในฝูงจะเห็นรูปนี้ และกดหัวใจให้ได้' : 'เพื่อนในฝูงจะเห็นรูปนี้') + '</div>' +
+      noteField('noteIn', p.note) +
       '<button class="btn green" data-act="sendPhoto"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'กำลังส่ง…' : 'ส่งรูปนี้ · ได้ 1 คะแนน') + '</button>' +
       '<button class="btn ghost" data-act="repick"' + (S.busy ? ' disabled' : '') + '>เลือกรูปใหม่</button>' +
       '<button class="link" data-act="cancelPhoto">ยกเลิก</button></div></div>';
   }
   function sendPhoto() {
     if (S.busy) return;
-    S.busy = true; render();
     var p = S.pending;
-    api('submit', { type: p.type, image: p.dataUrl }).then(function (res) {
+    var ni = document.getElementById('noteIn');
+    if (ni) p.note = ni.value;
+    S.busy = true; render();
+    api('submit', { type: p.type, image: p.dataUrl, note: (p.note || '').trim() }).then(function (res) {
       S.busy = false;
       if (res.ok) S.pending = null;
       afterSubmit(p.type, res);
@@ -567,6 +633,7 @@ label,.label{font-size:14px;font-weight:600}
       '<form id="logForm" class="col" style="gap:14px"><div class="card" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">' +
       f('w', 'weight', 'น้ำหนัก', 'กก.', 'น้ำหนัก กิโลกรัม') + f('fat', 'fat', 'ไขมัน', '%', 'ไขมัน เปอร์เซ็นต์') + f('wat', 'water', 'น้ำ', '%', 'น้ำในร่างกาย เปอร์เซ็นต์') + '</div>' +
       '<div class="xs muted" style="margin-top:-6px">ต้องกรอกน้ำหนัก ไขมันกับน้ำ ถ้าเครื่องชั่งไม่มีก็เว้นไว้ได้</div>' +
+      noteField('noteLog', '') +
       '<div class="info">' + LOCK + '<div>เพื่อนในฝูงเห็นตัวเลขของคุณ ช่วยกันเชียร์ให้ถึงเป้าหมาย</div></div>' +
       (S.error ? '<div class="err">' + esc(S.error) + '</div>' : '') +
       '<button class="btn green" type="submit" style="min-height:56px"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'กำลังบันทึก…' : 'บันทึก · ได้ 1 คะแนน') + '</button></form></div>';
@@ -581,7 +648,7 @@ label,.label{font-size:14px;font-weight:600}
     var w = parseFloat(v('w').replace(',', '.'));
     if (!(w >= 25 && w <= 300)) { S.error = 'กรอกน้ำหนักเป็นกิโลกรัม เช่น 72.4'; render(); return; }
     S.error = ''; S.busy = true;
-    var data = { type: 'body', weight: v('w'), fat: v('fat'), water: v('wat') };
+    var data = { type: 'body', weight: v('w'), fat: v('fat'), water: v('wat'), note: v('noteLog') };
     render();
     api('submit', data).then(function (res) { S.busy = false; afterSubmit('body', res); })
       .catch(function () { S.busy = false; render(); toast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'); });
@@ -610,7 +677,7 @@ label,.label{font-size:14px;font-weight:600}
       '<div class="big" style="font-size:30px;line-height:1.3">ยินดีต้อนรับเข้าสู่<br>FitSafari</div>' +
       '<div style="font-size:16px;color:#CFE3D6">ฝูงสัตว์หุ่นดี</div>' +
       '<div class="row" style="justify-content:center;gap:4px;margin:14px 0 6px;flex-wrap:wrap">' + ladder + '</div>' +
-      '<div style="font-size:15px;color:#E7F1EA;line-height:1.7">ทำ 3 ภารกิจทุกวัน<br>ส่งรูปอาหาร · ส่งรูปออกกำลังกาย · ชั่งน้ำหนัก<br>สะสมคะแนน แล้วไต่จากกระต่ายไปเป็นอีเกิล</div>' +
+      '<div style="font-size:15px;color:#E7F1EA;line-height:1.7">ทำ 3 ภารกิจทุกวัน<br>ชั่งน้ำหนัก · ส่งรูปอาหาร · ส่งรูปออกกำลังกาย<br>สะสมคะแนน แล้วไต่จากกระต่ายไปเป็นอีเกิล</div>' +
       '<div style="height:12px"></div>' +
       '<button class="btn" data-go="home" style="background:#F2A541;color:#143F2C;min-height:56px;font-size:18px">เริ่มภารกิจแรก</button></div>';
   }
@@ -636,14 +703,21 @@ label,.label{font-size:14px;font-weight:600}
 
   /* ---------------- Sharing via LINE (ผู้ใช้กดเองทุกครั้ง) ---------------- */
   function liffUrl() { return 'https://liff.line.me/' + CFG.LIFF_ID; }
-  function card(top, title, sub, button) {
-    return { type: 'flex', altText: title, contents: { type: 'bubble', size: 'kilo',
+  function card(top, title, sub, button, uri, image) {
+    var bubble = { type: 'bubble', size: 'kilo',
       body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
         { type: 'text', text: top, size: 'xs', color: '#A4510F', weight: 'bold' },
         { type: 'text', text: title, size: 'md', weight: 'bold', color: '#143F2C', wrap: true },
         { type: 'text', text: sub, size: 'sm', color: '#5E665F', wrap: true }] },
       footer: { type: 'box', layout: 'vertical', contents: [
-        { type: 'button', style: 'primary', color: '#06C755', height: 'sm', action: { type: 'uri', label: button, uri: liffUrl() } }] } } };
+        { type: 'button', style: 'primary', color: '#06C755', height: 'sm', action: { type: 'uri', label: button, uri: uri || liffUrl() } }] } };
+    if (image) bubble.hero = { type: 'image', url: image, size: 'full', aspectRatio: '1:1', aspectMode: 'cover', action: { type: 'uri', uri: uri || liffUrl() } };
+    return { type: 'flex', altText: title, contents: bubble };
+  }
+  /* รูปใน Drive → ลิงก์รูปตรงที่ไลน์ดึงไปโชว์ในการ์ดได้ */
+  function directImage(photo) {
+    var m = /[?&]id=([^&]+)/.exec(photo || '');
+    return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w1000' : '';
   }
   function toast(msg) { var t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
   function pickAndSend(msg) {
@@ -665,9 +739,19 @@ label,.label{font-size:14px;font-weight:600}
     var sub = 'วันนี้ ' + me.today.n + '/3';
     if (me.streak >= 2) sub += ' · ไฟติด ' + me.streak + ' วัน';
     if (r.type === 'body' && w) sub += w.goal != null && w.reached ? ' · ถึงเป้าแล้ว' : w.lostKg > 0 ? ' · ลดไปแล้ว ' + fmt(w.lostKg, 1) + ' กก.' : '';
-    shareAndThen(card('FitSafari', me.nickname + ' ' + what, sub + ' · ใครยังไม่ทำ มาเลย', 'ทำของฉันบ้าง'), function () {
-      if (S.sheet) { S.sheet = false; render(); } else go('home');
-    });
+    var done = function () { if (S.sheet) { S.sheet = false; render(); } else go('home'); };
+    var post = null, mine = null;
+    S.state.feed.forEach(function (f) { if (!mine && f.me && f.type === r.type) mine = f; });
+    if (mine && mine.note) what += ' · “' + mine.note + '”';
+    if (r.type !== 'body') S.state.feed.forEach(function (f) { if (!post && f.me && f.type === r.type && f.photo) post = f; });
+    var img = post && directImage(post.photo);
+    if (!img) { shareAndThen(card('FitSafari', me.nickname + ' ' + what, sub + ' · ใครยังไม่ทำ มาเลย', 'ทำของฉันบ้าง'), done); return; }
+    var heartUri = liffUrl() + '?like=' + encodeURIComponent(post.id);
+    send(card('FitSafari', me.nickname + ' ' + what, sub + ' · กดหัวใจเชียร์กันหน่อย', 'ส่งหัวใจให้', heartUri, img))
+      .then(function (ok) { if (ok) { toast('แชร์เข้ากลุ่มแล้ว'); done(); } })
+      .catch(function () { // ถ้าการ์ดที่มีรูปส่งไม่ผ่าน ส่งแบบไม่มีรูปแทน
+        shareAndThen(card('FitSafari', me.nickname + ' ' + what, sub + ' · กดหัวใจเชียร์กันหน่อย', 'ส่งหัวใจให้', heartUri), done);
+      });
   }
   function shareLevel() {
     var me = S.state.me, from = S.levelFrom || 'none';
@@ -718,7 +802,7 @@ label,.label{font-size:14px;font-weight:600}
         '<div class="small muted" style="line-height:1.45">' + KIND[k].story + '</div><div class="bar thin" style="margin-top:3px"><div style="width:' + p + '%"></div></div></div></div>';
     });
     h += '</div><div class="card row" style="gap:12px;align-items:flex-start;border:1.5px dashed #D9C3A6">' + animal('pony', 48) +
-      '<div class="grow col" style="gap:3px"><div style="font-size:15px;font-weight:700;color:#6E3B26">ม้าแกลบ · จอมผัดวันพรุ่ง</div>' +
+      '<div class="grow col" style="gap:3px"><div style="font-size:15px;font-weight:700;color:#6E3B26">ม้าแกลบ · จอมผัดวันประกันพรุ่ง</div>' +
       '<div class="small muted" style="line-height:1.5">เคยเป็นกระต่ายแล้วหายไป จนคะแนนต่ำกว่า ' + R.lv1 + ' กลับมาทำต่อจนครบ ' + R.lv1 + ' คะแนน ก็กลับเป็นกระต่ายได้ทันที</div>' +
       '<div class="xs" style="color:var(--faint)">คนเพิ่งเริ่มยังไม่มีสัตว์ประจำตัว จนกว่าจะได้กระต่าย</div></div></div>' + credit() + '</div>';
     return h;
@@ -769,7 +853,9 @@ label,.label{font-size:14px;font-weight:600}
       '<div class="row" style="gap:6px;font-size:14px;color:var(--muted);flex-wrap:wrap">' + badge(p.kind, 22, 20) + esc(KIND[p.kind].short) + ' · ' + p.score + ' คะแนน' +
       (p.streak > 0 ? ' ' + flame(p.streak, 15, ' วันติด') : '') + '</div></div></div>' +
       '<div class="small muted" style="margin-top:-4px">เริ่ม ' + shortDate(p.joined) + ' · มาแล้ว ' + p.daysIn + ' วัน · ไฟยาวสุด ' + p.bestStreak + ' วัน</div>';
-    if (w) {
+    if (p.self) h += mountainCard(S.state.me);
+    else if (w && w.goal != null) h += mountain(Object.assign({}, w, { self: false }));
+    else if (w) {
       var lost = w.lostKg, line2;
       if (w.goal != null && w.reached) line2 = 'ถึงเป้า ' + fmt(w.goal, 1) + ' กก. แล้ว · รักษาไว้ได้ ' + w.maintainDays + ' วัน';
       else line2 = 'ตั้งแต่เริ่ม' + (w.goal != null ? ' · อีก ' + fmt(w.toGoal, 1) + ' กก. ถึงเป้า ' + fmt(w.goal, 1) + ' กก.' : '');
@@ -801,7 +887,7 @@ label,.label{font-size:14px;font-weight:600}
     else {
       h += '<div class="album">' + show.map(function (a) {
         return '<button data-view="' + esc(a.photo) + '" aria-label="' + (a.type === 'meal' ? 'รูปอาหาร ' : 'รูปออกกำลังกาย ') + shortDate(a.date) + '"><img src="' + esc(a.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' +
-          '<span class="d">' + shortDate(a.date) + '</span>' + (a.type === 'meal' && a.hearts ? '<span class="hh">' + HEART(true, 10) + a.hearts + '</span>' : '') + '</button>';
+          '<span class="d">' + shortDate(a.date) + '</span>' + (a.hearts ? '<span class="hh">' + HEART(true, 10) + a.hearts + '</span>' : '') + '</button>';
       }).join('') + '</div>';
       if (ph.length > 9) h += '<button class="link" data-act="albumAll" style="color:var(--green);font-weight:600;text-decoration:none;align-self:center">' + (S.albumAll ? 'ย่อ' : 'ดูทั้งหมด') + '</button>';
     }
@@ -810,6 +896,21 @@ label,.label{font-size:14px;font-weight:600}
   }
 
   /* ---------------- Events ---------------- */
+  /* เปิดจากปุ่ม "ส่งหัวใจให้" ในกลุ่มไลน์: กดหัวใจให้อัตโนมัติ (ไม่กดซ้ำถ้ากดไปแล้ว) */
+  function deepLike() {
+    var id = new URLSearchParams(location.search).get('like');
+    if (!id || S.deepLiked) return;
+    S.deepLiked = true;
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    var f = null; S.state.feed.forEach(function (x) { if (x.id === id) f = x; });
+    if (S.view !== 'home') go('home');
+    if (!f) { toast('รูปนี้เกิน 24 ชม.แล้ว กดหัวใจไม่ได้'); return; }
+    if (f.me) { toast('อันนี้รูปของคุณเอง'); return; }
+    if (f.liked) { toast('ส่งหัวใจให้ ' + f.nickname + ' ไปแล้ว'); return; }
+    like(id);
+    toast('ส่งหัวใจให้ ' + f.nickname + ' แล้ว');
+    setTimeout(function () { var el = app.querySelector('[data-like="' + id + '"]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300);
+  }
   function like(id) {
     var f = null; S.state.feed.forEach(function (x) { if (x.id === id) f = x; });
     if (f) { f.liked = !f.liked; f.hearts += f.liked ? 1 : -1; render(); }
@@ -828,7 +929,7 @@ label,.label{font-size:14px;font-weight:600}
     if (a === 'photo') choosePhoto(t.getAttribute('data-type'));
     else if (a === 'log') { S.error = ''; go('log'); }
     else if (a === 'sendPhoto') sendPhoto();
-    else if (a === 'repick') { var ty = S.pending.type; S.pending = null; render(); choosePhoto(ty); }
+    else if (a === 'repick') { var ty = S.pending.type, nt = (document.getElementById('noteIn') || {}).value || ''; S.pending = null; render(); keepNote = nt; choosePhoto(ty); }
     else if (a === 'cancelPhoto') { S.pending = null; render(); }
     else if (a === 'shareLast') shareLast();
     else if (a === 'shareLevel') shareLevel();

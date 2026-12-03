@@ -11,7 +11,7 @@
 var TZ = 'Asia/Bangkok';
 var SHEETS = {
   members: { name: 'Members', headers: ['userId', 'nickname', 'joinedAt', 'lineName', 'picture', 'goalWeight'] },
-  activities: { name: 'Activities', headers: ['id', 'at', 'userId', 'date', 'type', 'fileId', 'weight', 'fat', 'water'] },
+  activities: { name: 'Activities', headers: ['id', 'at', 'userId', 'date', 'type', 'fileId', 'weight', 'fat', 'water', 'note'] },
   likes: { name: 'Likes', headers: ['at', 'userId', 'activityId'] },
   settings: { name: 'Settings', headers: ['key', 'value', 'note'] }
 };
@@ -39,6 +39,9 @@ function setup() {
   Object.keys(SHEETS).forEach(function (k) {
     var def = SHEETS[k];
     var sh = ss.getSheetByName(def.name) || ss.insertSheet(def.name);
+    if (sh.getLastRow() > 0 && sh.getLastColumn() < def.headers.length) {
+      sh.getRange(1, 1, 1, def.headers.length).setValues([def.headers]).setFontWeight('bold');
+    }
     if (sh.getLastRow() === 0) {
       sh.appendRow(def.headers);
       sh.setFrozenRows(1);
@@ -184,6 +187,7 @@ function apiSubmit_(userId, req) {
   var type = String(req.type || '');
   if (TYPES.indexOf(type) < 0) return { ok: false, error: 'BAD_TYPE' };
   var row = { fileId: '', weight: '', fat: '', water: '' };
+  var note = String(req.note || '').replace(/\s+/g, ' ').trim().slice(0, 100);
   if (type === 'body') {
     var w = parseNum_(req.weight, 25, 300);
     if (w == null) return { ok: false, error: 'BAD_WEIGHT' };
@@ -205,7 +209,7 @@ function apiSubmit_(userId, req) {
   lock.waitLock(10000);
   try {
     sheet_('activities').appendRow([Utilities.getUuid().slice(0, 8), new Date(), userId, todayStr_(), type,
-      row.fileId, row.weight, row.fat, row.water]);
+      row.fileId, row.weight, row.fat, row.water, note]);
   } finally {
     lock.releaseLock();
   }
@@ -268,14 +272,14 @@ function readMembers_() {
 function readActivities_() {
   var sh = sheet_('activities');
   if (sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues()
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 10).getValues()
     .filter(function (r) { return r[2] && TYPES.indexOf(String(r[4])) >= 0; })
     .map(function (r) {
       var at = r[1] instanceof Date ? r[1].getTime() : new Date(r[1]).getTime();
       return {
         id: String(r[0]), at: at, userId: String(r[2]), date: dateCell_(r[3]), type: String(r[4]),
         photo: r[5] ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(String(r[5])) + '&sz=w1000' : '',
-        weight: num_(r[6]), fat: num_(r[7]), water: num_(r[8])
+        weight: num_(r[6]), fat: num_(r[7]), water: num_(r[8]), note: String(r[9] || '')
       };
     });
 }
@@ -445,6 +449,8 @@ function userStats(I, userId, today, R) {
       nextKg: nextKg, remain: Math.round(remain * 10) / 10,
       progress: Math.max(0, Math.min(100, Math.round((1 - remain) * 100)))
     };
+    var wk = avg7(addDays(today, -7)); // ลดได้สัปดาห์นี้ (+ = ลด, − = เพิ่ม) เทียบค่าเฉลี่ย 7 วันก่อนหน้า
+    w.weekChange = wk == null ? null : Math.round((wk - curW) * 10) / 10;
   }
   var prev = null; // ตัวเลขครั้งก่อน (ก่อนวันนี้) ไว้โชว์ใต้ช่องกรอก
   for (var i = bodyDates.length - 1; i >= 0; i--) if (bodyDates[i] < today) { prev = u.body[bodyDates[i]]; break; }
@@ -499,8 +505,9 @@ function computeState(members, acts, likes, today, nowMs, meId, rules) {
       var m = byId[a.userId], st = stats[a.userId];
       return {
         id: a.id, at: a.at, type: a.type, nickname: m.nickname, picture: m.picture || '', pk: m.pk, kind: st.kind,
-        me: a.userId === meId, photo: a.photo || '', weight: a.type === 'body' ? a.weight : null,
+        me: a.userId === meId, photo: a.photo || '', weight: a.type === 'body' ? a.weight : null, note: a.note || '',
         lossPct: a.type === 'body' && st.weight && st.weight.lostPct > 0 ? st.weight.lostPct : null,
+        lostKg: a.type === 'body' && st.weight && st.weight.lostKg > 0 ? st.weight.lostKg : null,
         hearts: L.count[a.id] || 0, liked: !!L.mine[a.id]
       };
     });
@@ -576,7 +583,7 @@ function computeProfile(members, acts, likes, today, meId, pk, rules) {
     .filter(function (a) { return a.type !== 'body' && a.photo; })
     .sort(function (a, b) { return b.at - a.at; })
     .slice(0, 120)
-    .map(function (a) { return { id: a.id, type: a.type, date: a.date, photo: a.photo, hearts: L.count[a.id] || 0, liked: !!L.mine[a.id] }; });
+    .map(function (a) { return { id: a.id, type: a.type, date: a.date, photo: a.photo, note: a.note || '', hearts: L.count[a.id] || 0, liked: !!L.mine[a.id] }; });
   return out;
 }
 
