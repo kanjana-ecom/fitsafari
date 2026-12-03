@@ -129,6 +129,7 @@ label,.label{font-size:14px;font-weight:600}
 .album .d{position:absolute;left:5px;bottom:4px;font-size:10px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
 .album .hh{position:absolute;right:5px;bottom:4px;display:flex;align-items:center;gap:2px;padding:1px 5px;border-radius:8px;background:rgba(255,255,255,.9);font-size:10px;font-weight:700;color:#9E2A40}
 .lvup{min-height:100vh;background:var(--dark);color:#fff;display:flex;flex-direction:column;gap:16px;padding:48px 22px 28px}
+@keyframes fhBlink{0%,100%{opacity:1}50%{opacity:.35}}
 </style>
 </head>
 <body>
@@ -169,7 +170,7 @@ label,.label{font-size:14px;font-weight:600}
   }
   var KIND = {
     none: { name: 'ยังไม่มีสัตว์ประจำตัว', short: 'มือใหม่', story: 'เริ่มต้นการเดินทางในซาฟารี ทำครบ 1 สัปดาห์ ได้ขึ้นเลเวล 1 เป็นกระต่ายไฟแรง' },
-    pony: { name: 'ม้าแกลบ · จอมผัดวันประกันพรุ่ง', short: 'ม้าแกลบ', story: 'หายไปหลายวัน คะแนนเลยหล่นต่ำกว่ากระต่าย' },
+    pony: { name: 'ม้าแกลบ · พรุ่งนี้เอาจริง', short: 'ม้าแกลบ', story: 'หายไป 3 วัน กลายร่างเป็นม้าแกลบ กลับมาทำครบ 3 ภารกิจ ได้ร่างเดิมคืนทันที' },
     rabbit: { name: 'กระต่าย · มือใหม่ไฟแรง', short: 'กระต่าย', story: 'ออกตัวเร็ว ไฟแรง แต่ยังต้องพิสูจน์ว่าจะไม่หยุดกลางทาง', prize: ' 1 เหรียญ' },
     wolf: { name: 'หมาป่า · นักสู้', short: 'หมาป่า', story: 'ทำทุกวันแม้ไม่มีอารมณ์ และมีฝูงคอยดึงกันไป', prize: ' 2 เหรียญ' },
     bull: { name: 'กระทิง · นักรบ', short: 'กระทิง', story: 'แกร่ง มีวินัย พุ่งไปข้างหน้าไม่ถอย', prize: ' 3 เหรียญ' },
@@ -365,7 +366,7 @@ label,.label{font-size:14px;font-weight:600}
     var n = me.next;
     if (!n) return 'สูงสุดแล้ว รักษาไว้ให้ได้';
     if (n.eight) return 'อีก ' + n.points + ' คะแนน (ใน 8 สัปดาห์) คุณจะเป็นอีเกิลและได้มงกุฎ';
-    if (me.kind === 'pony' && n.kind === 'rabbit') return 'อีก ' + n.points + ' คะแนน คุณจะกลับมาเป็นกระต่าย';
+    if (me.kind === 'pony') return 'ทำครบ 3 ภารกิจวันนี้ ได้ร่างเดิมคืน';
     return 'อีก ' + n.points + ' คะแนน คุณจะเป็น' + KIND[n.kind].short + 'และ' + got(n.kind);
   }
   function levelPct(me) {
@@ -464,34 +465,40 @@ label,.label{font-size:14px;font-weight:600}
   var KCAL = 7700;
   function coinIcon(sz) { return '<span style="display:inline-block;width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FBE6A0,#E7B83F 55%,#B9861C);border:1.5px solid #A97A16;box-sizing:border-box;flex-shrink:0"></span>'; }
   function fatHuntCard(me) {
-    var w = me.weight;
-    var h = '<div class="card col" style="gap:12px;padding:16px"><div class="row between" style="align-items:baseline"><div class="big" style="font-size:16px;color:var(--dark)">ล่าไขมัน</div><div class="xs" style="color:var(--faint)">1 เหรียญ = 7,700 แคล ≈ 1 กก.</div></div>';
-    // ยังไม่เริ่มนับ: โชว์เหรียญรอไว้ก่อนแบบในแคนวาส (ยังไม่เริ่มล่า + ช่องเหรียญเส้นประ)
-    var early = !w || w.days < 2, noW = !w;
-    if (early) w = { start: w ? w.start : 0, current: w ? w.start : 0, goal: w ? w.goal : null };
-    var lost = Math.max(0, Math.round((w.start - w.current) * 10) / 10), full = Math.floor(lost + 1e-9), frac = lost - full;
-    var goalKg = w.goal != null ? Math.max(1, Math.ceil(w.start - w.goal - 1e-9)) : 0;
-    var slots = goalKg ? Math.min(10, goalKg) : Math.min(10, Math.max(full + 1, 5));
-    var reached = goalKg && full >= goalKg;
-    h += '<div class="row" style="align-items:baseline;gap:8px;flex-wrap:wrap"><div class="big" style="font-size:28px;color:' + (lost > 0 ? 'var(--dark)' : '#9A9284') + '">' + (lost > 0 ? fmt(Math.round(lost * KCAL / 10) * 10) + ' แคล' : 'ยังไม่เริ่มล่า') + '</div>' +
-      '<div class="small muted">' + (early ? 'ชั่งครบ 2 วันจะเริ่มนับ' : lost > 0 ? 'ล่าไปแล้ว ได้ ' + full + ' เหรียญ' : 'น้ำหนักเฉลี่ยยังไม่ลด') + '</div></div>';
-    h += '<div style="display:grid;grid-template-columns:repeat(' + Math.min(slots, 7) + ',minmax(0,1fr));gap:6px">';
-    for (var i = 0; i < slots; i++) {
-      var got = i < full, cur = i === full && !reached, pct = cur ? Math.round(frac * 100) : 0;
-      var st = got ? 'background:radial-gradient(circle at 35% 30%,#FBE6A0,#E7B83F 55%,#B9861C);border:2px solid #A97A16;box-shadow:0 2px 4px rgba(169,122,22,.35)'
-        : cur ? 'background:conic-gradient(#E7B83F ' + pct + '%,#F1EADB 0);border:2px solid #D9A520' : 'background:#fff;border:2px dashed #D9D2C2';
-      h += '<div class="col" style="align-items:center;gap:4px"><div style="width:40px;height:40px;border-radius:20px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;' + st + '">' +
-        (got ? '<span style="font-size:16px;font-weight:700;color:#6B4A0E">✓</span>' : cur ? '<span style="width:28px;height:28px;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--orange-text)">' + pct + '%</span>' : '') +
-        '</div><div style="font-size:10px;white-space:nowrap;' + (got ? 'color:#A97A16;font-weight:700' : cur ? 'color:var(--orange-text);font-weight:700' : 'color:#9A9284') + '">' + (i + 1) + ' กก.</div></div>';
+    // ล่าไขมัน: 1 แถว = 1 กก. มีหยดไขมัน 10 หยด ลดได้ 0.1 กก. หยดนึงกลายเป็นไฟ
+    var w = me.weight, early = !w || w.days < 2;
+    var start = w ? w.start : 0, cur = early ? start : w.current;
+    var goalKg = w && w.goal != null ? Math.max(1, Math.ceil(start - w.goal - 1e-9)) : 0;
+    var ticks = early ? 0 : Math.max(0, Math.floor((start - cur) * 10 + 1e-6));
+    var full = Math.floor(ticks / 10), inRow = ticks % 10;
+    var rowsN = Math.min(10, goalKg || Math.max(full + 1, 5)), reached = goalKg && full >= goalKg;
+    var h = '<div class="card col" style="gap:12px;padding:16px"><div class="row between" style="align-items:baseline"><div class="big" style="font-size:17px;color:var(--dark)">ล่าไขมัน</div>' +
+      (goalKg ? '<div class="xs" style="color:var(--faint)">เป้าลด ' + goalKg + ' กก.</div>' : '') + '</div>';
+    h += '<div class="row" style="align-items:baseline;gap:8px;flex-wrap:wrap"><div class="big" style="font-size:' + (ticks ? 26 : 24) + 'px;color:' + (ticks ? 'var(--dark)' : '#9A9284') + '">' + (ticks ? 'ลดไขมันได้ ' + fmt(ticks / 10, 1) + ' กก.' : 'ยังไม่เริ่มล่า') + '</div>' +
+      '<div class="small muted">' + (early ? 'ชั่งครบ 2 วันจะเริ่มนับ' : ticks ? 'เผาไป ' + fmt(ticks * 770) + ' แคล' + (goalKg ? reached ? ' · ถึงเป้าแล้ว' : ' · อีก ' + fmt(Math.max(0, goalKg - ticks / 10), 1) + ' กก. ถึงเป้า' : '') : 'น้ำหนักเฉลี่ยยังไม่ลด') + '</div></div>';
+    h += '<div style="padding:10px 12px;border-radius:12px;background:#EEF5F0;font-size:13px;line-height:1.6;color:#2E4A3B">คุณแค่ชั่งทุกเช้า ระบบคำนวณให้เอง<br>น้ำหนักลดลง 0.1 กก. เท่ากับไขมันโดนเผา 1 หยด<br>เผาครบ 10 หยด เท่ากับ 1 กก. ได้ 1 เหรียญทอง</div>';
+    var drop = 'width:15px;height:15px;border-radius:50% 0 50% 50%;transform:rotate(-45deg);box-sizing:border-box;';
+    h += '<div class="col" style="gap:6px">';
+    for (var i = 0; i < rowsN; i++) {
+      var done = i < full, now = i === full && !reached, filled = done ? 10 : now ? inRow : 0, cells = '';
+      for (var k = 0; k < 10; k++) {
+        var on = k < filled, next = now && k === filled;
+        cells += '<div style="flex:1;min-width:0;height:24px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px"><div style="' + drop +
+          (on ? 'background:radial-gradient(circle at 30% 70%,#FFE27A 0%,#FFB23F 35%,#F26B2A 70%,#D93A1E 100%);box-shadow:0 0 6px rgba(242,107,42,.45)'
+            : next ? 'background:#FFF3C9;border:1.5px solid #F2C14E;animation:fhBlink 1.4s ease-in-out infinite'
+            : now ? 'background:#FBF0C8;border:1.5px solid #EBD58F' : 'background:#FAF5E4;border:1.5px solid #EDE4C8;opacity:.7') + '"></div></div>';
+      }
+      h += '<div class="row" style="align-items:center;gap:10px;padding:6px 10px;border-radius:12px;' + (now ? 'background:#FFF6E6;box-shadow:inset 0 0 0 1.5px #F2C88A' : done ? 'background:#FBF4DF' : '') + '">' +
+        '<div style="width:34px;font-size:12px;white-space:nowrap;' + (done ? 'color:#A97A16;font-weight:700' : now ? 'color:var(--orange-text);font-weight:700' : 'color:#A9A293') + '">กก.' + (i + 1) + '</div>' +
+        '<div class="row" style="flex:1;min-width:0;gap:2px">' + cells + '</div>' +
+        '<div style="width:26px;height:26px;border-radius:13px;box-sizing:border-box;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:' + (now ? 9 : 12) + 'px;font-weight:700;' +
+        (done ? 'background:radial-gradient(circle at 35% 30%,#FBE6A0,#E7B83F 55%,#B9861C);border:2px solid #A97A16;color:#6B4A0E">✓' : now ? 'background:#fff;border:2px dashed #E3B565;color:#C98A2E">' + inRow + '/10' : 'background:#fff;border:2px dashed #E2DCCD">') + '</div></div>';
     }
     h += '</div>';
-    if (reached) h += '<div style="padding:10px 12px;border-radius:14px;background:#FFF6E6;font-size:14px;font-weight:700;color:var(--orange-text)">เก็บครบทุกเหรียญ ถึงเป้าแล้ว</div>';
-    else h += '<div class="col" style="gap:6px;padding:12px;border-radius:14px;background:#FFF6E6"><div class="row between" style="align-items:baseline"><div style="font-size:14px;font-weight:700;color:var(--orange-text)">อีก ' + fmt(Math.round((1 - frac) * KCAL / 10) * 10) + ' แคล ได้เหรียญที่ ' + (full + 1) + '</div><div class="xs" style="color:var(--orange-text)">' + Math.round(frac * 100) + '%</div></div>' +
-      '<div style="height:12px;border-radius:6px;background:#F3E2C2;overflow:hidden"><div style="height:12px;border-radius:6px;background:linear-gradient(90deg,#F2A541,#E7B83F);width:' + Math.round(frac * 100) + '%"></div></div></div>';
-    if (w.weekChange != null && w.weekChange < -0.05) h += '<div class="row" style="gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#FBE6E6;color:#9E2A40;font-size:13px;line-height:1.5">' +
-      '<span aria-hidden="true" style="font-weight:700">!</span><div>สัปดาห์นี้น้ำหนักขึ้น ' + fmt(-w.weekChange, 1) + ' กก. เหรียญหาย ' + fmt(Math.round(-w.weekChange * KCAL / 10) * 10) + ' แคล ล่าคืนได้ เริ่มพรุ่งนี้เช้า</div></div>';
-    if (noW) h += '<button class="pbtn todo" data-act="log" style="align-self:flex-start">ชั่งน้ำหนักวันแรก</button>';
-    return h + '<div style="font-size:11px;color:var(--faint);line-height:1.5">คิดจากน้ำหนักเฉลี่ย 7 วัน ไม่ต้องนับแคลเอง · กินเกิน น้ำหนักขึ้น เหรียญก็ลดตามจริง</div></div>';
+    if (!early && w.weekChange != null && w.weekChange < -0.05) h += '<div class="row" style="gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#FBE6E6;color:#9E2A40;font-size:13px;line-height:1.5">' +
+      '<span aria-hidden="true" style="font-weight:700">!</span><div>สัปดาห์นี้น้ำหนักขึ้น ' + fmt(-w.weekChange, 1) + ' กก. ไฟดับ ' + Math.round(-w.weekChange * 10) + ' หยด ล่าคืนได้พรุ่งนี้</div></div>';
+    if (!w) h += '<button class="pbtn todo" data-act="log" style="align-self:flex-start">ชั่งน้ำหนักวันแรก</button>';
+    return h + '</div>';
   }
   function pointsCard(me) {
     // สัปดาห์นี้ จันทร์ → อาทิตย์ (วันที่ยังไม่ถึงเป็นช่องจาง)
@@ -517,7 +524,7 @@ label,.label{font-size:14px;font-weight:600}
     if (f.lostKg) {
       var fc = Math.floor(f.lostKg + 1e-9), left = Math.round((1 - (f.lostKg - fc)) * KCAL / 10) * 10;
       right += '<div class="row" aria-label="' + fc + ' เหรียญไขมัน" style="gap:4px;padding:4px 9px 4px 5px;border-radius:14px;background:#FFF6E6;border:1px solid #F1D9A6;color:#8A5A0E;font-size:13px;font-weight:700;white-space:nowrap;flex-shrink:0">' + coinIcon(20) + fc + '</div>';
-      hunt = 'ล่าไขมันไปแล้ว ' + fmt(Math.round(f.lostKg * KCAL / 10) * 10) + ' แคล' + (left <= 3000 ? ' · อีก ' + fmt(left) + ' ได้เหรียญที่ ' + (fc + 1) : '');
+      hunt = 'เผาไขมันไป ' + fmt(f.lostKg, 1) + ' กก. (' + fmt(Math.round(f.lostKg * KCAL / 10) * 10) + ' แคล)' + (left <= 1540 ? ' · อีกนิดได้เหรียญที่ ' + (fc + 1) : '');
     }
     return '<div class="feed-row"><button class="who" data-pk="' + esc(f.pk) + '">' + face(f.nickname, f.picture, 40) +
       '<div class="grow col" style="gap:1px"><div class="row" style="gap:4px;font-size:15px;font-weight:600">' + esc(f.nickname) + (f.me ? ' <span class="xs muted" style="font-weight:400">(คุณ)</span>' : '') + badge(f.kind, 18, 16) + '</div>' +
@@ -538,13 +545,12 @@ label,.label{font-size:14px;font-weight:600}
     h += '<div class="card" style="padding-bottom:4px"><div class="row between" style="align-items:baseline;padding-bottom:4px"><div class="big" style="font-size:17px;color:var(--dark)">ภารกิจวันนี้</div>' +
       '<div class="small muted"><span style="font-size:18px;font-weight:700;color:var(--green)">' + t.n + '</span> / 3 คะแนน</div></div>' +
       progressStrip(t) + taskRow(1, 'body', t.body) + taskRow(2, 'meal', t.meal) + taskRow(3, 'exercise', t.exercise) + '</div>';
-    h += fatHuntCard(me);
     h += pointsCard(me);
     h += '<div class="card" style="padding-bottom:4px"><div class="row between" style="align-items:baseline;padding-bottom:6px"><div class="row" style="gap:8px"><span style="width:8px;height:8px;border-radius:4px;background:var(--orange)"></span>' +
       '<span class="big" style="font-size:16px;color:var(--dark)">ฝูงของเราวันนี้</span></div><div class="small muted">ครบ 3/3 แล้ว ' + st.doneToday + ' จาก ' + st.totalMembers + ' คน</div></div>';
     if (!st.feed.length) h += '<div class="small muted" style="padding:8px 0 12px">วันนี้ยังเงียบอยู่ เริ่มเป็นคนแรกเลย</div>';
     st.feed.forEach(function (f) { h += feedRow(f); });
-    h += '</div>' + credit() + '</div>';
+    h += '</div>' + fatHuntCard(me) + credit() + '</div>';
     return h;
   }
 
@@ -804,9 +810,8 @@ label,.label{font-size:14px;font-weight:600}
         '<div class="small muted" style="line-height:1.45">' + KIND[k].story + '</div><div class="bar thin" style="margin-top:3px"><div style="width:' + p + '%"></div></div></div></div>';
     });
     h += '</div><div class="card row" style="gap:12px;align-items:flex-start;border:1.5px dashed #D9C3A6">' + animal('pony', 48) +
-      '<div class="grow col" style="gap:3px"><div style="font-size:15px;font-weight:700;color:#6E3B26">ม้าแกลบ · จอมผัดวันประกันพรุ่ง</div>' +
-      '<div class="small muted" style="line-height:1.5">เคยเป็นกระต่ายแล้วหายไป จนคะแนนต่ำกว่า ' + R.lv1 + ' กลับมาทำต่อจนครบ ' + R.lv1 + ' คะแนน ก็กลับเป็นกระต่ายได้ทันที</div>' +
-      '<div class="xs" style="color:var(--faint)">คนเพิ่งเริ่มยังไม่มีสัตว์ประจำตัว จนกว่าจะได้กระต่าย</div></div></div>' + credit() + '</div>';
+      '<div class="grow col" style="gap:3px"><div style="font-size:15px;font-weight:700;color:#6E3B26">ม้าแกลบ · พรุ่งนี้เอาจริง</div>' +
+      '<div class="small muted" style="line-height:1.5">หายไป 3 วัน กลายร่างเป็นม้าแกลบ<br>กลับมาทำครบ 3 ภารกิจ ได้ร่างเดิมคืนทันที</div></div></div>' + credit() + '</div>';
     return h;
   }
 

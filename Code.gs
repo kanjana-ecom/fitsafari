@@ -395,7 +395,7 @@ function likeCounts(likes, meId) {
   return { count: count, mine: mine };
 }
 
-function userStats(I, userId, today, R) {
+function userStats(I, userId, today, R, joined) {
   var u = I[userId] || { days: {}, body: {}, latest: {}, first: today };
   function pts(d) { var t = u.days[d]; return t ? (t.meal ? 1 : 0) + (t.exercise ? 1 : 0) + (t.body ? 1 : 0) : 0; }
   function sum(from, to) { var s = 0, d = from; while (d <= to) { s += pts(d); d = addDays(d, 1); } return s; }
@@ -424,7 +424,12 @@ function userStats(I, userId, today, R) {
   // ไฟวันติด: นับวันที่ทำครบติดกัน วันนี้ยังไม่ครบก็ยังไม่ดับ (นับถึงเมื่อวาน)
   var streak = 0, s0 = pts(today) >= R.streakMin ? today : addDays(today, -1);
   while (pts(s0) >= R.streakMin) { streak++; s0 = addDays(s0, -1); }
-  var kind = rank > 0 ? KINDS[rank] : ever ? 'pony' : 'none';
+  // ม้าแกลบ: หายไป 3 วันติด (ไม่ทำภารกิจเลย) กลายร่างเป็นม้าแกลบ · วันนี้ทำครบ 3 ภารกิจ ได้ร่างเดิมคืน
+  var since = joined && joined !== '2000-01-01' && joined < u.first ? joined : u.first;
+  var away = R.ponyDays || 3, absent = daysBetween(since, today) >= away;
+  for (var ai = 1; absent && ai <= away; ai++) if (pts(addDays(today, -ai)) > 0) absent = false;
+  var pony = absent && pts(today) < 3;
+  var kind = pony ? 'pony' : rank > 0 ? KINDS[rank] : 'none';
   var t = u.days[today] || {};
 
   // ---- weight ----
@@ -491,7 +496,7 @@ function computeState(members, acts, likes, today, nowMs, meId, rules) {
   var R = rulesOf(rules);
   var I = indexActs(acts);
   var byId = {}, stats = {};
-  members.forEach(function (m) { byId[m.userId] = m; stats[m.userId] = userStats(I, m.userId, today, R); });
+  members.forEach(function (m) { byId[m.userId] = m; stats[m.userId] = userStats(I, m.userId, today, R, m.joined); });
   var L = likeCounts(likes, meId);
 
   var feed = acts
@@ -560,7 +565,7 @@ function computeProfile(members, acts, likes, today, meId, pk, rules) {
   members.forEach(function (x) { if (x.pk === pk || (!pk && x.userId === meId)) m = x; });
   if (!m) return null;
   var I = indexActs(acts);
-  var st = userStats(I, m.userId, today, R);
+  var st = userStats(I, m.userId, today, R, m.joined);
   var L = likeCounts(likes, meId);
   var joined = m.joined && m.joined <= today ? m.joined : (st.u.first < today ? st.u.first : today);
   var out = {
