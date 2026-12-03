@@ -164,7 +164,7 @@ label,.label{font-size:14px;font-weight:600}
     return '<span class="flame" style="font-size:' + (size > 14 ? 14 : 13) + 'px" aria-label="ทำครบติดกัน ' + n + ' วัน"><svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c1 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.3-4.2 2.6-5.4.2 1.8 1 2.9 2.1 3.4-.4-3.3-.2-6.2.8-9z" fill="#F07A1F"></path><path d="M12 12.5c.6 1.7 2.6 2.6 2.6 5a2.6 2.6 0 0 1-5.2 0c0-1.3.6-2.1 1.3-2.7.2.8.6 1.3 1.1 1.5-.1-1.4 0-2.8.2-3.8z" fill="#FCD34D"></path></svg>' + n + (suffix || '') + '</span>';
   }
   var KIND = {
-    none: { name: 'ยังไม่มีสัตว์ประจำตัว', short: 'มือใหม่', story: 'เริ่มต้นการเดินทางในซาฟารี ทำครบ 1 สัปดาห์ก็ได้เป็นกระต่าย' },
+    none: { name: 'ยังไม่มีสัตว์ประจำตัว', short: 'มือใหม่', story: 'เริ่มต้นการเดินทางในซาฟารี ทำครบ 1 สัปดาห์ ได้ขึ้นเลเวล 1 เป็นกระต่ายไฟแรง' },
     pony: { name: 'ม้าแกลบ · จอมผัดวันพรุ่ง', short: 'ม้าแกลบ', story: 'หายไปหลายวัน คะแนนเลยหล่นต่ำกว่ากระต่าย' },
     rabbit: { name: 'กระต่าย · มือใหม่ไฟแรง', short: 'กระต่าย', story: 'ออกตัวเร็ว ไฟแรง แต่ยังต้องพิสูจน์ว่าจะไม่หยุดกลางทาง', prize: ' 1 เหรียญ' },
     wolf: { name: 'หมาป่า · นักสู้', short: 'หมาป่า', story: 'ทำทุกวันแม้ไม่มีอารมณ์ และมีฝูงคอยดึงกันไป', prize: ' 2 เหรียญ' },
@@ -708,7 +708,7 @@ label,.label{font-size:14px;font-weight:600}
       var earned = me.rank >= i + 1, have = k === 'eagle' ? me.score8 : me.score, goal = goals[k];
       var p = earned ? 100 : Math.min(100, Math.round(have / goal * 100));
       h += '<div class="row" style="gap:12px;align-items:flex-start;padding:14px 0;' + (i < 4 ? 'border-bottom:1px solid var(--line)' : '') + '">' + animal(k, 48, !earned) +
-        '<div class="grow col" style="gap:3px"><div class="row between" style="align-items:baseline;gap:8px"><div class="row" style="gap:6px;flex-wrap:wrap"><div style="font-size:15px;font-weight:700;color:var(--dark)">' + KIND[k].name + '</div>' + award(k, 20, !earned) + '</div>' +
+        '<div class="grow col" style="gap:3px"><div class="row between" style="align-items:baseline;gap:8px"><div style="font-size:15px;font-weight:700;color:var(--dark);line-height:1.5">' + KIND[k].name + ' ' + award(k, 20, !earned).replace('class="icons', 'style="vertical-align:-4px" class="icons') + '</div>' +
         '<div class="xs muted" style="white-space:nowrap">' + (earned ? 'ได้แล้ว' : 'อีก ' + Math.max(0, goal - have) + ' คะแนน') + '</div></div>' +
         '<div style="font-size:13px;font-weight:600">' + goal + ' คะแนน ≈ ทำครบ ' + weeks[k] + ' สัปดาห์ ' + got(k) + '</div>' +
         '<div class="small muted" style="line-height:1.45">' + KIND[k].story + '</div><div class="bar thin" style="margin-top:3px"><div style="width:' + p + '%"></div></div></div></div>';
