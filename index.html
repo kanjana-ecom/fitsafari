@@ -107,6 +107,7 @@ label,.label{font-size:14px;font-weight:600}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .wbox{width:100%;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:#fff;border:1.5px solid var(--border);color:var(--muted)}
 .wbox.full{background:var(--green);border-color:var(--green);color:#fff}
+.wbox.future{background:transparent;border:1.5px dashed #DCD5C6}
 .wbox.today{border:2.5px solid var(--green);color:var(--dark)}
 .mtn{position:relative;width:318px;height:166px;margin:4px auto 0}
 .mtn .lab{position:absolute;width:60px;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.5)}
@@ -225,21 +226,46 @@ label,.label{font-size:14px;font-weight:600}
     S.lineName = decoded.name || '';
     return api('auth', { idToken: liff.getIDToken() }).then(function (res) {
       if (!res.ok) throw new Error(res.error || 'AUTH_FAILED');
-      S.token = res.token;
+      S.token = res.token; S.tokenAt = Date.now();
       return res;
     });
   }
   function boot() {
     var start = MOCK ? window.FSMock.boot().then(function (m) { api = m.api; window.liff = m.liff; }) : Promise.resolve();
     start.then(function () { return liff.init({ liffId: CFG.LIFF_ID, withLoginOnExternalBrowser: true }); })
-      .then(function () { if (!liff.isLoggedIn()) { liff.login(); return null; } return auth(); })
+      .then(function () {
+        if (!liff.isLoggedIn()) { liff.login(); return null; }
+        // เปิดเร็ว: โชว์ข้อมูลล่าสุดที่จำไว้ทันที แล้วค่อยอัปเดตจากเซิร์ฟเวอร์
+        var dec = liff.getDecodedIDToken() || {};
+        S.sub = dec.sub || ''; S.lineName = dec.name || '';
+        var c = loadCache(S.sub);
+        if (c && c.state && c.state.me && c.state.today === bkkToday()) { S.state = c.state; go('home'); }
+        if (c && c.token && Date.now() - c.ts < 5 * 3600000) {
+          S.token = c.token; S.tokenAt = c.ts;
+          return api('state').then(function (res) {
+            if (res.ok) return { registered: true, state: res.state };
+            if (res.error === 'NOT_REGISTERED') return { registered: false };
+            return auth();
+          });
+        }
+        return auth();
+      })
       .then(function (res) {
         if (!res) return;
-        if (res.registered) { S.state = res.state; go('home'); } else go('register');
+        if (res.registered) { S.state = res.state; if (S.view === 'loading') go('home'); else render(); } else go('register');
       })
       .catch(function (e) {
         app.innerHTML = '<div class="page"><div class="card"><div class="err">เปิดแอปไม่สำเร็จ (' + esc(e.message) + ')</div><div class="small muted" style="margin-top:6px">ลองปิดแล้วเปิดใหม่อีกครั้ง</div></div></div>';
       });
+  }
+  var CK = 'fitsafari_cache_v1';
+  function bkkToday() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
+  function loadCache(sub) {
+    try { var c = JSON.parse(localStorage.getItem(CK) || 'null'); return c && c.sub === sub ? c : null; } catch (e) { return null; }
+  }
+  function saveCache() {
+    if (MOCK || !S.token || !S.state || !S.state.me) return;
+    try { localStorage.setItem(CK, JSON.stringify({ sub: S.sub || '', token: S.token, state: S.state, ts: S.tokenAt || Date.now() })); } catch (e) {}
   }
   function refresh() {
     if (!S.token || ['home', 'rank', 'level'].indexOf(S.view) < 0 || S.pending || S.busy || S.sheet || S.goalSheet) return Promise.resolve();
@@ -269,6 +295,7 @@ label,.label{font-size:14px;font-weight:600}
     if (S.viewer) h += '<div class="viewer" data-act="closeViewer" role="dialog" aria-label="รูป"><img src="' + esc(S.viewer) + '" alt="รูปที่ส่ง"></div>';
     if (S.about) h += viewAbout();
     app.innerHTML = h;
+    saveCache();
     var sc = app.querySelector('.tbl .sc');
     if (sc) sc.scrollLeft = sc.scrollWidth;
   }
@@ -411,11 +438,13 @@ label,.label{font-size:14px;font-weight:600}
     return mountain(w);
   }
   function pointsCard(me) {
-    var boxes = me.last7.map(function (d, i) {
-      var today = i === 6, full = d.n >= 3;
-      return '<div class="col" style="align-items:center;gap:4px"><div class="wbox' + (full ? ' full' : today ? ' today' : '') + '">' + (full ? CHECK(18) : d.n + '/3') + '</div>' +
-        '<div class="xs" style="' + (today ? 'font-weight:700;color:var(--dark)' : 'color:var(--muted)') + '">' + (today ? 'วันนี้' : DOW[d.dow]) + '</div></div>';
-    }).join('');
+    // สัปดาห์นี้ จันทร์ → อาทิตย์ (วันที่ยังไม่ถึงเป็นช่องจาง)
+    var td = me.last7[6].dow, boxes = '';
+    for (var i = 0; i < 7; i++) {
+      var d = i <= td ? me.last7[6 - td + i] : null, today = i === td, full = d && d.n >= 3;
+      boxes += '<div class="col" style="align-items:center;gap:4px"><div class="wbox' + (full ? ' full' : today ? ' today' : !d ? ' future' : '') + '">' + (!d ? '' : full ? CHECK(18) : d.n + '/3') + '</div>' +
+        '<div class="xs" style="' + (today ? 'font-weight:700;color:var(--dark)' : 'color:var(--muted)') + '">' + (today ? 'วันนี้' : DOW[i]) + '</div></div>';
+    }
     var n = me.today.n;
     return '<button class="card col" data-go="level" style="gap:10px;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit;width:100%">' +
       '<div class="row between" style="align-items:baseline;width:100%"><div class="big" style="font-size:22px;color:var(--dark)">' + me.score + ' คะแนน</div><div class="small muted">4 สัปดาห์ล่าสุด</div></div>' +
