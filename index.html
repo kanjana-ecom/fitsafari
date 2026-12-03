@@ -466,14 +466,15 @@ label,.label{font-size:14px;font-weight:600}
   function fatHuntCard(me) {
     var w = me.weight;
     var h = '<div class="card col" style="gap:12px;padding:16px"><div class="row between" style="align-items:baseline"><div class="big" style="font-size:16px;color:var(--dark)">ล่าไขมัน</div><div class="xs" style="color:var(--faint)">1 เหรียญ = 7,700 แคล ≈ 1 กก.</div></div>';
-    if (!w || w.days < 2) return h + '<div class="small muted" style="line-height:1.5">ชั่งน้ำหนักทุกเช้า แอปจะแปลงน้ำหนักที่ลดเป็นแคลที่ล่าได้ และให้เหรียญทุก 1 กก.</div>' +
-      (w ? '' : '<button class="pbtn todo" data-act="log" style="align-self:flex-start">ชั่งน้ำหนักวันแรก</button>') + '</div>';
+    // ยังไม่เริ่มนับ: โชว์เหรียญรอไว้ก่อนแบบในแคนวาส (ยังไม่เริ่มล่า + ช่องเหรียญเส้นประ)
+    var early = !w || w.days < 2, noW = !w;
+    if (early) w = { start: w ? w.start : 0, current: w ? w.start : 0, goal: w ? w.goal : null };
     var lost = Math.max(0, Math.round((w.start - w.current) * 10) / 10), full = Math.floor(lost + 1e-9), frac = lost - full;
     var goalKg = w.goal != null ? Math.max(1, Math.ceil(w.start - w.goal - 1e-9)) : 0;
     var slots = goalKg ? Math.min(10, goalKg) : Math.min(10, Math.max(full + 1, 5));
     var reached = goalKg && full >= goalKg;
     h += '<div class="row" style="align-items:baseline;gap:8px;flex-wrap:wrap"><div class="big" style="font-size:28px;color:' + (lost > 0 ? 'var(--dark)' : '#9A9284') + '">' + (lost > 0 ? fmt(Math.round(lost * KCAL / 10) * 10) + ' แคล' : 'ยังไม่เริ่มล่า') + '</div>' +
-      '<div class="small muted">' + (lost > 0 ? 'ล่าไปแล้ว ได้ ' + full + ' เหรียญ' : 'น้ำหนักเฉลี่ยยังไม่ลด') + '</div></div>';
+      '<div class="small muted">' + (early ? 'ชั่งครบ 2 วันจะเริ่มนับ' : lost > 0 ? 'ล่าไปแล้ว ได้ ' + full + ' เหรียญ' : 'น้ำหนักเฉลี่ยยังไม่ลด') + '</div></div>';
     h += '<div style="display:grid;grid-template-columns:repeat(' + Math.min(slots, 7) + ',minmax(0,1fr));gap:6px">';
     for (var i = 0; i < slots; i++) {
       var got = i < full, cur = i === full && !reached, pct = cur ? Math.round(frac * 100) : 0;
@@ -489,6 +490,7 @@ label,.label{font-size:14px;font-weight:600}
       '<div style="height:12px;border-radius:6px;background:#F3E2C2;overflow:hidden"><div style="height:12px;border-radius:6px;background:linear-gradient(90deg,#F2A541,#E7B83F);width:' + Math.round(frac * 100) + '%"></div></div></div>';
     if (w.weekChange != null && w.weekChange < -0.05) h += '<div class="row" style="gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#FBE6E6;color:#9E2A40;font-size:13px;line-height:1.5">' +
       '<span aria-hidden="true" style="font-weight:700">!</span><div>สัปดาห์นี้น้ำหนักขึ้น ' + fmt(-w.weekChange, 1) + ' กก. เหรียญหาย ' + fmt(Math.round(-w.weekChange * KCAL / 10) * 10) + ' แคล ล่าคืนได้ เริ่มพรุ่งนี้เช้า</div></div>';
+    if (noW) h += '<button class="pbtn todo" data-act="log" style="align-self:flex-start">ชั่งน้ำหนักวันแรก</button>';
     return h + '<div style="font-size:11px;color:var(--faint);line-height:1.5">คิดจากน้ำหนักเฉลี่ย 7 วัน ไม่ต้องนับแคลเอง · กินเกิน น้ำหนักขึ้น เหรียญก็ลดตามจริง</div></div>';
   }
   function pointsCard(me) {
