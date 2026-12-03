@@ -288,7 +288,7 @@ label,.label{font-size:14px;font-weight:600}
     else if (!S.state || !S.state.me) h = '<div class="loading">กำลังโหลด…</div>';
     else {
       h = S.view === 'level' ? viewLevel() : S.view === 'rank' ? viewRank() : S.view === 'profile' ? viewProfile()
-        : S.view === 'log' ? viewLog() : S.view === 'logdone' ? viewLogDone() : S.view === 'levelup' ? viewLevelUp() : viewHome();
+        : S.view === 'log' ? viewLog() : S.view === 'logdone' ? viewLogDone() : S.view === 'levelup' ? viewLevelUp() : S.view === 'welcome' ? viewWelcome() : viewHome();
       if (NAV_VIEWS[S.view] && !(S.view === 'profile' && S.profile && !S.profile.self)) h += viewNav();
     }
     if (S.sheet) h += viewShareSheet();
@@ -345,7 +345,7 @@ label,.label{font-size:14px;font-weight:600}
     var btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
     api('register', { nickname: nickname, goalWeight: document.getElementById('goal').value }).then(function (res) {
       if (!res.ok) { S.error = 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'; render(); return; }
-      S.state = res.state; go('home');
+      S.state = res.state; go('welcome');
     });
   }
 
@@ -599,6 +599,20 @@ label,.label{font-size:14px;font-weight:600}
       '<button class="btn line" data-act="shareLast" style="min-height:56px;display:flex;align-items:center;justify-content:center;gap:8px">' + SHARE + 'แชร์เข้ากลุ่มไลน์</button>' +
       '<button class="btn ghost" data-go="home">กลับหน้าแรก</button>' +
       '<button class="link" data-act="log" style="align-self:center">แก้ตัวเลข</button></div>';
+  }
+
+  /* ---------------- Welcome (ครั้งแรกหลังสมัคร) ---------------- */
+  function viewWelcome() {
+    var me = S.state.me;
+    var ladder = LADDER.map(function (k, i) { return animal(k, i === 4 ? 64 : 48); }).join('<span style="color:#F2A541;font-weight:700">›</span>');
+    return '<div class="lvup" style="justify-content:center;text-align:center">' +
+      '<div class="big" style="font-size:15px;color:#F2A541;letter-spacing:.06em">สวัสดี คุณ' + esc(me.nickname) + '</div>' +
+      '<div class="big" style="font-size:30px;line-height:1.3">ยินดีต้อนรับเข้าสู่<br>FitSafari</div>' +
+      '<div style="font-size:16px;color:#CFE3D6">ฝูงสัตว์หุ่นดี</div>' +
+      '<div class="row" style="justify-content:center;gap:4px;margin:14px 0 6px;flex-wrap:wrap">' + ladder + '</div>' +
+      '<div style="font-size:15px;color:#E7F1EA;line-height:1.7">ทำ 3 ภารกิจทุกวัน<br>ส่งรูปอาหาร · ส่งรูปออกกำลังกาย · ชั่งน้ำหนัก<br>สะสมคะแนน แล้วไต่จากกระต่ายไปเป็นอีเกิล</div>' +
+      '<div style="height:12px"></div>' +
+      '<button class="btn" data-go="home" style="background:#F2A541;color:#143F2C;min-height:56px;font-size:18px">เริ่มภารกิจแรก</button></div>';
   }
 
   /* ---------------- Level up ---------------- */
